@@ -393,3 +393,58 @@ async def test_manual_publish_all_action_uses_enabled_destination_selection():
         await backoffice_web.publish_active_flight_report_action(request)
 
     assert calls == [(None, 789)]
+
+
+@pytest.mark.asyncio
+async def test_manual_publish_uses_the_same_scheduler_pipeline_lock(active_report_db, monkeypatch):
+    from types import SimpleNamespace
+    from monitoring import telegram_monitor
+    from reports import active_flights, active_flights_publisher
+
+    class SharedScheduler:
+        def __init__(self):
+            self._pipeline_lock = asyncio.Lock()
+
+    scheduler = SharedScheduler()
+    console = SimpleNamespace(crawler=SimpleNamespace(scheduler=scheduler))
+    operations = BackofficeOperations(console_ui=console)
+    lock = scheduler._pipeline_lock
+    assert operations.pipeline_lock is lock
+
+    monkeypatch.setattr(telegram_monitor, "get_telegram_monitor", lambda: FakeMonitor())
+    monkeypatch.setattr(
+        active_flights,
+        "build_active_flight_reports",
+        lambda countries: {
+            "generated_at": "2026-12-01T10:00:00+03:30",
+            "destinations": {
+                country: {
+                    "destination_country": country,
+                    "active_count": 0,
+                    "advertio_published_count": 0,
+                    "origin_groups": [],
+                }
+                for country in countries
+            },
+        },
+    )
+
+    async def publish(_monitor, _channels, *, report):
+        assert lock.locked()
+        return {
+            "sent": 0,
+            "failed": 0,
+            "destinations": {
+                "CA": {"status": "skipped", "sent": 0, "failed": 0, "groups": []}
+            },
+        }
+
+    monkeypatch.setattr(active_flights_publisher, "publish_active_flight_reports", publish)
+    monkeypatch.setattr(active_flights_settings, "record_publish_results", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(active_flights_settings, "record_publish_failure", lambda *_args, **_kwargs: None)
+
+    operations.start_active_flight_report_publish(destination="CA", requested_by=44)
+    await operations._tasks["active_flight_reports"]
+
+    assert operations.state("active_flight_reports")["status"] == "completed"
+    assert not lock.locked()

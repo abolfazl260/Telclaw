@@ -322,6 +322,7 @@ class SchedulerService:
                     )
 
                 completed = 0
+                cycle_stopped = False
                 # Shuffle a copy for every full cycle. Keep the selected channel
                 # list unchanged so scheduling identity and future cycles remain
                 # stable, and visit every selected channel exactly once.
@@ -359,6 +360,7 @@ class SchedulerService:
                     completed += 1
 
                     if isinstance(crawl_result, dict) and crawl_result.get("stopped"):
+                        cycle_stopped = True
                         print(
                             f"{Fore.YELLOW}⚠️ CRAWL STOPPED BY OPERATOR: "
                             f"@{channel_username}"
@@ -370,7 +372,7 @@ class SchedulerService:
                     f"{completed}/{total} channel(s)"
                 )
 
-                if completed == total:
+                if completed == total and not cycle_stopped:
                     await self._run_post_crawl_pipeline(
                         client,
                         f"{total} channels",

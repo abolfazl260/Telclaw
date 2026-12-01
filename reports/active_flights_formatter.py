@@ -140,8 +140,18 @@ def _message_length(value: str) -> int:
     return len(value.encode("utf-16-le")) // 2
 
 
-def _destination_header(origin: str, destination: str) -> str:
-    """Render the route heading and compact Advertio contact block."""
+def _destination_header(
+    origin: str,
+    destination: str,
+    active_count: int,
+    published_count: int | None,
+) -> str:
+    """Render the route heading, contact block and destination statistics table."""
+    published = (
+        "اطلاعات در دسترس نیست"
+        if published_count is None
+        else f"{published_count:,}"
+    )
     return (
         "<h1>✈️ گزارش آگهی‌های فعال پرواز</h1>"
         f"<h2><b>مسیر: {_country_label(origin)} به {_country_label(destination)}</b></h2>"
@@ -151,8 +161,19 @@ def _destination_header(origin: str, destination: str) -> str:
         '<p>✈️ <a href="https://t.me/advertio_bot"><b>@advertio_bot</b></a> · ربات تلگرام</p>'
         '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> <b>پشتیبانی</b></p>'
         "</blockquote>"
-        "<hr/>"
+        "<table bordered>"
+        "<tr>"
+        '<th align="center">✈️ مجموع آگهی‌های فعال</th>'
+        '<th align="center">📣 آگهی‌های منتشرشده در Advertio</th>'
+        "</tr>"
+        "<tr>"
+        f'<td align="center"><b>{active_count:,}</b></td>'
+        f'<td align="center"><b>{published}</b></td>'
+        "</tr>"
+        "</table><hr/>"
     )
+
+
 def _origin_header(origin: str, count: int, part_label: str | None = None) -> str:
     label = f"📍 <b>مبدأ: {_country_label(origin)}</b>"
     if part_label:
@@ -336,7 +357,9 @@ def format_destination_report(
     current_day = _today(today)
     messages: list[str] = []
     for origin, advertisements in normalized_groups:
-        header = _destination_header(origin, destination)
+        header = _destination_header(
+            origin, destination, active_count, published_count
+        )
         messages.extend(
             _split_origin_group(
                 header, origin, advertisements, current_day, max_length
@@ -411,7 +434,9 @@ def format_origin_group_report(
         return []
 
     current_day = _today(today)
-    header = _destination_header(origin, destination)
+    header = _destination_header(
+        origin, destination, active_count, published_count
+    )
     return _split_origin_group(
         header, origin, _sort_advertisements(advertisements), current_day, max_length
     )

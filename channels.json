@@ -436,6 +436,12 @@
       "username": "RentalsinCalgary",
       "country": "Canada",
       "description": "Rental listings and housing information in Calgary, Canada."
+    },
+    {
+      "name": "Luxury Rentals Toronto",
+      "username": "luxuryrentalstoronto",
+      "country": "Canada",
+      "description": "Luxury rental listings and housing opportunities in Toronto, Canada."
     }
   ],
   "channelCanadaHouse": [

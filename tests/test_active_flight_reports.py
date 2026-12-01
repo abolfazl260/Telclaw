@@ -142,6 +142,7 @@ def test_advertio_count_uses_sent_active_records_and_either_route_country(flight
 
 def test_custom_destinations_are_normalized_and_validated(flight_report_db):
     _add_flight(21, origin="IR", destination="CA", sender_id=210)
+    _add_flight(22, origin="IR", destination="IT", sender_id=220)
 
     report = build_active_flight_reports([" ca ", "CA", "RU", "IT"])
     assert list(report["destinations"]) == ["CA", "RU", "IT"]

@@ -220,6 +220,6 @@ def test_canada_job_private_invite_is_not_scheduled_for_crawling():
     )
     assert result == ["scheduled"]
     channels = scheduler.calls[0]
-    assert len(channels) == 14
+    assert len(channels) == 16
     assert all(not channel.startswith("https://t.me/+") for channel in channels)
     assert "VancouverIranian" in channels

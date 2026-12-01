@@ -110,7 +110,14 @@ class BackofficeOperations:
 
     @property
     def pipeline_lock(self):
-        scheduler = getattr(self.crawler, "scheduler", None)
+        # Reuse the live SchedulerService lock when the shared application
+        # service graph exists. A standalone BackofficeOperations instance
+        # must not lazily construct a crawler (and its unrelated AI services)
+        # merely to obtain a lock.
+        crawler = self._crawler
+        if crawler is None and self.console_ui is not None:
+            crawler = getattr(self.console_ui, "crawler", None)
+        scheduler = getattr(crawler, "scheduler", None)
         lock = getattr(scheduler, "_pipeline_lock", None)
         return lock or self._fallback_pipeline_lock
 

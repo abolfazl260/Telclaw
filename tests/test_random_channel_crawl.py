@@ -220,6 +220,40 @@ def test_canada_job_private_invite_is_not_scheduled_for_crawling():
     )
     assert result == ["scheduled"]
     channels = scheduler.calls[0]
-    assert len(channels) == 16
+    assert 21 <= len(channels) <= len(categories["Canada_Job"])
     assert all(not channel.startswith("https://t.me/+") for channel in channels)
     assert "VancouverIranian" in channels
+
+
+def test_channel_inventory_counts_do_not_drop_below_baseline():
+    """Every category must retain its recorded minimum inventory; additions remain allowed."""
+    from pathlib import Path
+    import json
+
+    file = Path(__file__).resolve().parents[1] / "channels.json"
+    categories = json.loads(file.read_text(encoding="utf-8"))
+    minimum_counts = {
+        "Canada_Job": 22,
+        "Canada_Immigrate": 16,
+        "Canada_Rent": 34,
+        "channelCanadaHouse": 13,
+        "Canada_Flight": 55,
+        "Canada_Language": 1,
+        "Canada_Marketplace": 15,
+        "Canada_Education": 3,
+        "Canada_Community": 11,
+        "Canada_Other": 7,
+        "USA_Job": 1,
+        "UAE_Job": 1,
+        "Iranian_onlineshop": 20,
+        "soon": 6,
+    }
+
+    for category, minimum_count in minimum_counts.items():
+        assert category in categories, f"Missing channel category: {category}"
+        actual_count = len(categories[category])
+        assert actual_count >= minimum_count, (
+            f"{category} has {actual_count} entries; expected at least "
+            f"{minimum_count}. Update the baseline only after an intentional "
+            "inventory review."
+        )

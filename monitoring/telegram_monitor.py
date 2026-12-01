@@ -760,15 +760,57 @@ class TelegramMonitor:
         title = titles.get(kind, f"📊 گزارش {str(kind).replace('_', ' ')}")
         generated_at = self._tehran_timestamp(datetime.utcnow().isoformat())
 
+        field_labels = {
+            "channel": "کانال",
+            "saved": "پیام‌های ذخیره‌شده",
+            "media_saved": "رسانه‌های ذخیره‌شده",
+            "media_failed": "خطاهای دریافت رسانه",
+            "filtered": "پیام‌های فیلترشده",
+            "bot_skipped": "پیام‌های ربات",
+            "no_username": "بدون نام کاربری",
+            "weak_text": "متن ناکافی",
+            "from_date": "از تاریخ",
+            "to_date": "تا تاریخ",
+            "found": "یافت‌شده",
+            "processed": "پردازش‌شده",
+            "failed": "ناموفق",
+            "skipped": "ردشده",
+            "stopped": "متوقف‌شده",
+            "status": "وضعیت",
+            "remaining": "باقی‌مانده",
+            "disabled": "غیرفعال",
+            "sent": "ارسال‌شده",
+            "already_existed": "از قبل موجود",
+            "rejected": "ردشده",
+        }
+        value_labels = {
+            "completed": "تکمیل شد",
+            "failed": "ناموفق",
+            "stopped": "متوقف شد",
+            "disabled": "غیرفعال",
+            "enabled": "فعال",
+            "pending": "در انتظار",
+            "waiting": "در صف انتظار",
+            "processing": "در حال پردازش",
+            "retry": "نیازمند تلاش مجدد",
+            "partial": "ناقص",
+        }
+
         rows = []
         for key, value in (stats or {}).items():
-            label = str(key).replace("_", " ").strip().capitalize()
+            key_text = str(key)
+            label = field_labels.get(
+                key_text,
+                key_text.replace("_", " ").strip().capitalize(),
+            )
             if isinstance(value, (dict, list, tuple)):
                 value = json.dumps(value, ensure_ascii=False, default=str)
             if value is None:
                 value = "—"
             elif isinstance(value, bool):
                 value = "بله" if value else "خیر"
+            elif isinstance(value, str):
+                value = value_labels.get(value.casefold(), value)
             value_text = str(value)
             if len(value_text) > 1500:
                 value_text = value_text[:1497] + "..."

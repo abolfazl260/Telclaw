@@ -97,7 +97,7 @@ async def test_default_channels_send_native_rtl_rich_messages_with_a_table():
     assert "<th>مقصد</th>" in rich["html"]
     assert "<th align=\"center\">تاریخ پرواز</th>" in rich["html"]
     assert "<th align=\"center\">زمان مانده</th>" in rich["html"]
-    assert "<td>Tehran</td><td>Toronto</td>" in rich["html"]
+    assert "<td>1. Tehran</td><td>Toronto</td>" in rich["html"]
     assert "<th>جزئیات</th>" not in rich["html"]
     assert "<blockquote>" in rich["html"]
     assert "مجموع آگهی‌های فعال: <b>1</b>" in rich["html"]

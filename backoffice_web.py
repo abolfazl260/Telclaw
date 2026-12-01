@@ -2604,7 +2604,14 @@ def _active_flight_reports_settings_html(settings, operation_state, csrf):
 async def settings_page(request):
     csrf = _escape(request["session"]["csrf"])
     report_settings = active_flights_settings.get_settings()
-    report_operation = request.app["operations"].state("active_flight_reports")
+    operations = request.app["operations"]
+    state_reader = getattr(operations, "state", None)
+    report_operation = (
+        state_reader("active_flight_reports")
+        if callable(state_reader)
+        else {"status": "idle", "started_at": None, "finished_at": None,
+              "result": None, "error": None}
+    )
     report_settings_html = _active_flight_reports_settings_html(
         report_settings, report_operation, csrf
     )

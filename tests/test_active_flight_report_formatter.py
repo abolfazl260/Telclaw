@@ -1,0 +1,244 @@
+"""Formatting and chunking regressions for active flight reports."""
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from reports.active_flights_formatter import (
+    ActiveFlightReportFormatError,
+    MAX_TELEGRAM_MESSAGE_LENGTH,
+    format_active_flight_reports,
+    format_destination_report,
+)
+
+
+TEHRAN = ZoneInfo("Asia/Tehran")
+
+
+def _ad(row_id, **overrides):
+    data = {
+        "message_row_id": row_id,
+        "origin_city": "Tehran",
+        "destination_city": "Toronto",
+        "departure_date": "2026-12-06",
+        "weight": 30,
+        "weight_unit": "kg",
+        "quantity": None,
+        "volume": None,
+        "volume_unit": None,
+        "price": None,
+        "currency": None,
+    }
+    data.update(overrides)
+    return data
+
+
+def _destination(*, ads=None, origin="IR", active_count=None, published=146):
+    ads = list(ads or [])
+    count = len(ads) if active_count is None else active_count
+    groups = []
+    if ads:
+        groups.append({
+            "origin_country": origin,
+            "count": len(ads),
+            "advertisements": ads,
+        })
+    return {
+        "destination_country": "CA",
+        "active_count": count,
+        "advertio_published_count": published,
+        "origin_groups": groups,
+    }
+
+
+def test_formats_jalali_gregorian_dates_and_remaining_days():
+    report = _destination(ads=[_ad(1)])
+    message = format_destination_report(report, today=date(2026, 11, 29))[0]
+
+    assert "15 آذر 1405 | 6 December 2026" in message
+    assert "7 روز باقی‌مانده" in message
+    assert "Tehran ← Toronto" in message
+    assert "۳۰" in message or "30" in message
+    assert "Canada 🇨🇦" in message
+    assert "Iran 🇮🇷" in message
+
+
+@pytest.mark.parametrize(
+    ("departure", "today", "expected"),
+    [
+        ("2026-12-01", date(2026, 12, 1), "امروز"),
+        ("2026-12-02", date(2026, 12, 1), "فردا"),
+        ("2026-11-30", date(2026, 12, 1), "تاریخ گذشته"),
+    ],
+)
+def test_remaining_days_never_show_negative_values(departure, today, expected):
+    message = format_destination_report(
+        _destination(ads=[_ad(1, departure_date=departure)]),
+        today=today,
+    )[0]
+    assert expected in message
+    assert "-1 روز" not in message
+
+
+def test_timezone_aware_now_is_converted_to_tehran_calendar_date():
+    # 2026-11-30 21:00 UTC is already 2026-12-01 in Tehran.
+    now = datetime(2026, 11, 30, 21, 0, tzinfo=ZoneInfo("UTC"))
+    message = format_destination_report(
+        _destination(ads=[_ad(1, departure_date="2026-12-01")]),
+        today=now,
+    )[0]
+    assert "امروز" in message
+
+
+def test_optional_fields_are_omitted_when_missing_or_invalid():
+    advertisement = _ad(
+        1,
+        departure_date=None,
+        weight=None,
+        quantity=0,
+        volume="not-a-number",
+        price=-10,
+    )
+    message = format_destination_report(_destination(ads=[advertisement]))[0]
+
+    assert "📅" not in message
+    assert "⏳" not in message
+    assert "ظرفیت" not in message
+    assert "تعداد" not in message
+    assert "حجم" not in message
+    assert "قیمت" not in message
+
+
+def test_valid_optional_fields_are_rendered():
+    advertisement = _ad(
+        1,
+        weight=30,
+        weight_unit="kg",
+        quantity=2,
+        volume=1.5,
+        volume_unit="m³",
+        price=25,
+        currency="EUR",
+    )
+    message = format_destination_report(_destination(ads=[advertisement]))[0]
+    assert "ظرفیت: 30 kg" in message
+    assert "تعداد: 2" in message
+    assert "حجم: 1.5 m³" in message
+    assert "قیمت: 25 EUR" in message
+
+
+def test_dynamic_html_is_escaped_and_no_ad_links_are_added():
+    advertisement = _ad(
+        1,
+        origin_city='Tehran <script>alert("x")</script>',
+        destination_city="Toronto & Vancouver",
+        weight=1,
+        weight_unit="kg & <unit>",
+    )
+    message = format_destination_report(_destination(ads=[advertisement]))[0]
+
+    assert "<script>" not in message
+    assert "&lt;script&gt;" in message
+    assert "Toronto &amp; Vancouver" in message
+    assert "kg &amp; &lt;unit&gt;" in message
+    assert 'href="https://advertio.net"' in message
+    assert "t.me/flight-report-test" not in message
+    assert "message_row_id" not in message
+
+
+def test_ads_are_sorted_by_departure_date_before_formatting():
+    advertisements = [
+        _ad(1, departure_date="2026-12-10"),
+        _ad(2, departure_date="2026-12-03"),
+        _ad(3, departure_date="2026-12-06"),
+    ]
+    message = format_destination_report(_destination(ads=advertisements))[0]
+    assert message.index("2. Tehran") < message.index("3. Tehran") < message.index("1. Tehran")
+
+
+def test_unknown_advertio_count_is_not_misrepresented_as_zero():
+    report = _destination(ads=[_ad(1)], published=None)
+    message = format_destination_report(report)[0]
+    assert "اطلاعات در دسترس نیست" in message
+    assert "آگهی‌های منتشرشده در Advertio: <b>0</b>" not in message
+
+
+def test_empty_destinations_and_empty_origin_groups_generate_no_messages():
+    assert format_destination_report(_destination(ads=[])) == []
+    assert format_active_flight_reports({
+        "destinations": {
+            "CA": _destination(ads=[]),
+            "DE": {
+                "destination_country": "DE",
+                "active_count": 0,
+                "advertio_published_count": 0,
+                "origin_groups": [],
+            },
+        }
+    }) == {}
+
+
+def test_inconsistent_group_and_destination_totals_are_rejected():
+    with pytest.raises(ActiveFlightReportFormatError, match="Origin group count"):
+        format_destination_report({
+            **_destination(ads=[_ad(1)]),
+            "origin_groups": [{
+                "origin_country": "IR",
+                "count": 2,
+                "advertisements": [_ad(1)],
+            }],
+        })
+
+    with pytest.raises(ActiveFlightReportFormatError, match="active_count"):
+        format_destination_report(_destination(ads=[_ad(1)], active_count=2))
+
+
+def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
+    advertisements = [
+        _ad(i, origin_city=f"Tehran {i} " + ("A" * 90))
+        for i in range(1, 55)
+    ]
+    report = _destination(ads=advertisements)
+    messages = format_destination_report(report, today=date(2026, 11, 29), max_length=1700)
+
+    assert len(messages) > 1
+    assert all(
+        len(message.encode("utf-16-le")) // 2 <= 1700
+        for message in messages
+    )
+    assert all("گزارش آگهی‌های فعال پرواز" in message for message in messages)
+    assert all("Canada 🇨🇦" in message and "146" in message for message in messages)
+    assert all("مبدأ: Iran 🇮🇷" in message for message in messages)
+    assert all("تعداد آگهی از این مبدأ: <b>54</b>" in message for message in messages)
+    assert all("بخش " in message for message in messages)
+    combined = "\n".join(messages)
+    for index in range(1, 55):
+        assert combined.count(f"<b>{index}.") == 1
+    assert "Tehran 1 " in combined and "Tehran 54 " in combined
+    assert not combined.endswith("━━━━━━━━━━━━━━")
+
+
+def test_single_ad_that_cannot_fit_is_rejected_not_truncated():
+    advertisement = _ad(1, origin_city="T" * 1200, destination_city="D" * 1200)
+    with pytest.raises(ActiveFlightReportFormatError, match="single advertisement"):
+        format_destination_report(
+            _destination(ads=[advertisement]),
+            max_length=1000,
+        )
+
+
+def test_each_group_gets_a_separate_message_with_identical_destination_totals():
+    report = _destination(ads=[_ad(1)], origin="IR")
+    report["origin_groups"].append({
+        "origin_country": "TR",
+        "count": 1,
+        "advertisements": [_ad(2, origin_city="Istanbul")],
+    })
+    report["active_count"] = 2
+
+    messages = format_destination_report(report)
+    assert len(messages) == 2
+    assert all("مجموع آگهی‌های فعال: <b>2</b>" in message for message in messages)
+    assert "مبدأ: Iran 🇮🇷" in messages[0]
+    assert "مبدأ: Turkey 🇹🇷" in messages[1]
+    assert all("Advertio.net" in message and "@advertio_support" in message for message in messages)

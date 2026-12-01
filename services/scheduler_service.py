@@ -224,16 +224,15 @@ class SchedulerService:
 
     async def _publish_active_flight_reports(self):
         """Publish the opt-in destination reports without affecting the crawl cycle."""
-        from reports.active_flights import build_active_flight_reports
-        from reports.active_flights_publisher import publish_active_flight_reports
-        from reports.active_flights_settings import (
-            enabled_destination_channels,
-            get_settings,
-            record_publish_failure,
-            record_publish_results,
-        )
-
         try:
+            from reports.active_flights import build_active_flight_reports
+            from reports.active_flights_publisher import publish_active_flight_reports
+            from reports.active_flights_settings import (
+                enabled_destination_channels,
+                get_settings,
+                record_publish_results,
+            )
+
             settings = get_settings()
             if not settings["auto_enabled"]:
                 logger.info("Automatic active flight reports are disabled.")
@@ -256,6 +255,7 @@ class SchedulerService:
         except Exception as exc:
             logger.exception("Automatic active flight report publication failed")
             try:
+                from reports.active_flights_settings import record_publish_failure
                 record_publish_failure(
                     channels if "channels" in locals() else (),
                     f"{exc.__class__.__name__}: {exc}",
@@ -381,11 +381,19 @@ class SchedulerService:
                         await self.monitor.broadcast_transfer_live()
                         print(f"{Fore.GREEN}✅ Automatic transfer-live summary sent.")
                     except Exception as exc:
-                        await self.monitor.error(
-                            "ERROR",
-                            "services.scheduler_service",
-                            f"Automatic transfer-live report failed: {exc}",
-                        )
+                        logger.exception("Automatic transfer-live report failed")
+                        try:
+                            await self.monitor.error(
+                                "ERROR",
+                                "services.scheduler_service",
+                                f"Automatic transfer-live report failed: {exc}",
+                            )
+                        except Exception:
+                            logger.exception("Could not send transfer-live error alert")
+
+                    # Keep this immediately after transfer-live publication. The
+                    # report helper isolates its own failures from the crawl cycle.
+                    await self._publish_active_flight_reports()
                 else:
                     print(
                         f"{Fore.YELLOW}⚠️ Full crawl cycle was incomplete; "

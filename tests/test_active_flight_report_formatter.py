@@ -66,15 +66,17 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "<th>جزئیات</th>" not in message
     assert "ظرفیت: 30 kg" not in message
     assert "<blockquote>" in message
-    assert "<h3>ℹ️ راه‌های ارتباط و پیگیری</h3>" in message
-    assert "برای مشاهده آگهی‌ها و ارتباط با آگهی‌دهنده:" in message
-    assert "🌐" in message and "وب‌سایت ↗" in message
-    assert "✈️" in message and "ربات تلگرام ↗" in message
-    assert "🎧" in message and "<b>پشتیبانی:</b>" in message
-    assert "<table bordered>" in message
-    assert "<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in message
-    assert "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>" in message
-    assert '<td align="center"><b>1</b></td><td align="center"><b>146</b></td>' in message
+    assert "<p><b>ℹ️ راه‌های ارتباط و پیگیری</b></p>" in message
+    assert '<p>🌐 <a href="https://advertio.net"><b>Advertio.net</b></a> · وب‌سایت</p>' in message
+    assert '<p>✈️ <a href="https://t.me/advertio_bot"><b>@advertio_bot</b></a> · ربات تلگرام</p>' in message
+    assert '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> <b>پشتیبانی</b></p>' in message
+    assert "<h3>ℹ️ راه‌های ارتباط و پیگیری</h3>" not in message
+    assert "برای مشاهده آگهی‌ها و ارتباط با آگهی‌دهنده:" not in message
+    assert "نمای کلی مسیر" not in message
+    assert "<table bordered>" not in message
+    assert "فهرست آگهی‌های فعال این مسیر شامل" not in message
+    assert "Advertio.net ↗" not in message
+    assert "ربات تلگرام ↗" not in message
     assert "<ul>" not in message
 
 
@@ -185,11 +187,11 @@ def test_ads_are_sorted_by_departure_date_before_formatting():
     assert message.index("1. Early trip") < message.index("2. Mid trip") < message.index("3. Late trip")
 
 
-def test_unknown_advertio_count_is_not_misrepresented_as_zero():
+def test_advertio_publication_count_is_not_included_in_message():
     report = _destination(ads=[_ad(1)], published=None)
     message = format_destination_report(report)[0]
-    assert "اطلاعات در دسترس نیست" in message
-    assert "آگهی‌های منتشرشده در Advertio: <b>0</b>" not in message
+    assert "Advertio منتشرشده" not in message
+    assert "اطلاعات در دسترس نیست" not in message
 
 
 def test_empty_destinations_and_empty_origin_groups_generate_no_messages():
@@ -270,8 +272,8 @@ def test_each_group_gets_a_separate_message_with_identical_destination_totals():
 
     messages = format_destination_report(report)
     assert len(messages) == 2
-    assert all("<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in message for message in messages)
-    assert all('<td align="center"><b>2</b></td>' in message for message in messages)
     assert "مبدأ: Iran 🇮🇷" in messages[0]
     assert "مبدأ: Turkey 🇹🇷" in messages[1]
+    assert all("نمای کلی مسیر" not in message for message in messages)
+    assert all("مجموع آگهی‌های فعال" not in message for message in messages)
     assert all("Advertio.net" in message and "@advertio_support" in message for message in messages)

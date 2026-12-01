@@ -16,8 +16,9 @@ DEFAULT_DESTINATION_CHANNELS = {
     "CA": "@canada_cargo",
     "DE": "@German_Advertio_transfer",
     "RU": "@cargo_advertio_ru",
+    "IT": "@italy_cargo_advertio",
 }
-DESTINATION_NAMES = {"CA": "Canada", "DE": "Germany", "RU": "Russia"}
+DESTINATION_NAMES = {"CA": "Canada", "DE": "Germany", "RU": "Russia", "IT": "Italy"}
 
 AUTO_ENABLED_KEY = "ACTIVE_FLIGHT_REPORT_AUTO_ENABLED"
 _TRUE = {"1", "true", "yes", "on"}

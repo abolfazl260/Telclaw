@@ -235,7 +235,7 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
     assert all("بخش " in message for message in messages)
     combined = "\n".join(messages)
     for index in range(1, 55):
-        assert combined.count(f"<b>{index}.") == 1
+        assert combined.count(f"<td>{index}. Tehran {index} ") == 1
     assert "Tehran 1 " in combined and "Tehran 54 " in combined
     assert not combined.endswith("━━━━━━━━━━━━━━")
 

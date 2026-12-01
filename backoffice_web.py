@@ -20,6 +20,7 @@ import backoffice_data
 from backoffice_layout import SHARED_STYLE, page_header
 from backoffice_import import import_page, import_template, import_upload
 import backoffice_settings
+from reports import active_flights_settings
 import backoffice_ai_providers
 from backoffice_ai_providers_ui import render as render_ai_provider_status
 from storage import data_normalizer
@@ -2513,8 +2514,107 @@ async def ai_provider_status(request):
     return web.json_response(backoffice_ai_providers.snapshot(request.app["operations"]))
 
 
+def _active_flight_reports_settings_html(settings, operation_state, csrf):
+    destinations = settings["destinations"]
+    rows = []
+    actions = []
+    for country, item in destinations.items():
+        enabled = "checked" if item["enabled"] else ""
+        channel = _escape(item["channel"])
+        latest_status = _escape(item["latest_status"] or "never")
+        success_at = _escape(item["latest_success_at"] or "—")
+        attempted_at = _escape(item["latest_attempt_at"] or "—")
+        active_count = _escape(item["latest_active_count"] if item["latest_active_count"] is not None else "—")
+        advertio_count = _escape(item["latest_advertio_count"] if item["latest_advertio_count"] is not None else "—")
+        messages_sent = _escape(item["latest_messages_sent"] if item["latest_messages_sent"] is not None else "—")
+        error_html = (
+            f'<p class="flight-error"><strong>Latest error:</strong> {_escape(item["latest_error"])}</p>'
+            if item["latest_error"] else ""
+        )
+        rows.append(f"""
+        <article class="flight-destination">
+          <div class="flight-heading">
+            <h3>{_escape(item["name"])} ({country})</h3>
+            <label><input type="checkbox" name="{country}_enabled" value="1" {enabled}> Destination enabled</label>
+          </div>
+          <label class="flight-channel">Telegram destination
+            <input type="text" name="{country}_channel" value="{channel}" required maxlength="40"
+                   autocomplete="off" spellcheck="false">
+          </label>
+          <div class="flight-status">
+            <span>Latest status: <strong>{latest_status}</strong></span>
+            <span>Last attempt: <strong>{attempted_at}</strong></span>
+            <span>Last successful publish: <strong>{success_at}</strong></span>
+            <span>Active ads in latest report: <strong>{active_count}</strong></span>
+            <span>Advertio published count: <strong>{advertio_count}</strong></span>
+            <span>Telegram messages sent: <strong>{messages_sent}</strong></span>
+          </div>
+          {error_html}
+        </article>""")
+        actions.append(f"""
+        <form method="post" action="/settings/active-flight-reports/publish">
+          <input type="hidden" name="csrf" value="{csrf}">
+          <input type="hidden" name="destination" value="{country}">
+          <button type="submit" class="secondary">Publish {_escape(item["name"])} report now</button>
+        </form>""")
+
+    auto_checked = "checked" if settings["auto_enabled"] else ""
+    state_status = _escape(operation_state.get("status", "idle"))
+    state_started = _escape(operation_state.get("started_at") or "—")
+    state_finished = _escape(operation_state.get("finished_at") or "—")
+    state_error = (
+        f'<p class="flight-error">{_escape(operation_state["error"])}</p>'
+        if operation_state.get("error") else ""
+    )
+    state_result = operation_state.get("result")
+    result_html = (
+        f'<details class="flight-operation-result"><summary>Latest operation result</summary>'
+        f'<pre>{_escape(json.dumps(state_result, ensure_ascii=False, indent=2, default=str))}</pre></details>'
+        if state_result is not None else ""
+    )
+    return f"""
+    <section class="backoffice-panel active-flight-reports">
+      <h2>Active Flight Reports</h2>
+      <p class="backoffice-muted">Manage the Canada, Germany and Russia report destinations. Settings are persisted in SQLite.
+      Manual publishing remains available when automatic publishing is disabled.</p>
+      <form method="post" action="/settings/active-flight-reports/save">
+        <input type="hidden" name="csrf" value="{csrf}">
+        <label class="flight-auto"><input type="checkbox" name="auto_enabled" value="1" {auto_checked}>
+          Enable automatic publishing after a successful processing cycle</label>
+        <div class="flight-destinations">{''.join(rows)}</div>
+        <button type="submit">Save report settings</button>
+      </form>
+      <div class="flight-manual-actions">
+        <form method="post" action="/settings/active-flight-reports/publish">
+          <input type="hidden" name="csrf" value="{csrf}">
+          <input type="hidden" name="destination" value="all">
+          <button type="submit">Publish all enabled destinations now</button>
+        </form>
+        {''.join(actions)}
+      </div>
+      <div class="flight-operation-state">
+        <strong>Manual operation:</strong> {state_status}
+        <span>Started: {state_started}</span>
+        <span>Finished: {state_finished}</span>
+        {state_error}{result_html}
+      </div>
+    </section>
+    """
+
 async def settings_page(request):
     csrf = _escape(request["session"]["csrf"])
+    report_settings = active_flights_settings.get_settings()
+    operations = request.app["operations"]
+    state_reader = getattr(operations, "state", None)
+    report_operation = (
+        state_reader("active_flight_reports")
+        if callable(state_reader)
+        else {"status": "idle", "started_at": None, "finished_at": None,
+              "result": None, "error": None}
+    )
+    report_settings_html = _active_flight_reports_settings_html(
+        report_settings, report_operation, csrf
+    )
     grouped = {}
     for row in backoffice_settings.rows():
         grouped.setdefault(row["spec"].group, []).append(row)
@@ -2548,6 +2648,8 @@ async def settings_page(request):
     notice_html = {
         "saved": '<p class="notice ok">Setting override saved. Restart Telclaw for restart-required services to rebuild.</p>',
         "reset": '<p class="notice ok">Override removed; the .env value is now the default again.</p>',
+        "flight_reports_saved": '<p class="notice ok">Active flight report settings saved.</p>',
+        "flight_report_started": '<p class="notice ok">Manual active flight report publication started.</p>',
     }.get(notice, "")
 
     content = f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -2574,6 +2676,20 @@ async def settings_page(request):
     .setting-form input[type=number],.setting-form select{{min-width:250px}}
     .secondary{{background:#66758a}}.restart{{color:#8a5700;font-size:.8rem}}.live{{color:#17633e;font-size:.8rem}}
     .empty-secret{{font-size:.8rem;color:#536479;display:flex;align-items:center;gap:.2rem}}
+     .active-flight-reports{{margin-bottom:1.2rem}}.flight-auto{{display:flex;gap:.55rem;align-items:center;font-weight:650;margin:.6rem 0 1rem}}
+     .flight-destinations{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:1rem 0}}
+     .flight-destination{{min-width:0;border:1px solid #dce4ef;border-radius:10px;padding:.85rem;background:#fbfcfe}}
+     .flight-heading{{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap}}
+     .flight-heading h3{{margin:.1rem 0;font-size:1.05rem}}.flight-heading label{{font-size:.85rem}}
+     .flight-channel{{display:grid;gap:.35rem;margin:.75rem 0}}.flight-channel input{{width:100%;min-width:0}}
+     .flight-status{{display:grid;gap:.3rem;color:#536479;font-size:.82rem;overflow-wrap:anywhere}}
+     .flight-status strong{{color:#192333}}.flight-error{{font-size:.82rem;color:#8d281b;overflow-wrap:anywhere}}
+     .flight-manual-actions{{display:flex;gap:.55rem;flex-wrap:wrap;margin:.8rem 0}}
+     .flight-manual-actions form{{margin:0}}.flight-manual-actions .secondary{{background:#66758a}}
+     .flight-operation-state{{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;border-top:1px solid #e3e8ef;padding-top:.8rem;font-size:.85rem}}
+     .flight-operation-result{{flex-basis:100%}}.flight-operation-result pre{{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}}
+     @media(max-width:1000px){{.flight-destinations{{grid-template-columns:1fr}}}}
+
     .notice{{padding:.8rem 1rem;border-radius:10px}}.notice.ok{{background:#d9f4e5;color:#17633e}}
     @media(max-width:850px){{.setting-row{{grid-template-columns:1fr}}.setting-form input[type=text],
     .setting-form input[type=password],.setting-form input[type=number],.setting-form select{{min-width:180px;flex:1}}}}
@@ -2582,6 +2698,7 @@ async def settings_page(request):
     persisted in SQLite. Secret values are never rendered in the page. Settings marked restart required are saved immediately
     but need a Telclaw restart for already-created clients, listeners or workers to rebuild safely.</p>
     {notice_html}
+    {report_settings_html}
     {monitor_html}
     {"".join(sections)}
     </body></html>'''
@@ -2613,6 +2730,42 @@ async def reset_setting(request):
     except ValueError as exc:
         raise web.HTTPBadRequest(text=str(exc)) from exc
     raise web.HTTPSeeOther("/settings?notice=reset")
+
+
+async def save_active_flight_report_settings(request):
+    data = await request.post()
+    destinations = {}
+    for country in active_flights_settings.DEFAULT_DESTINATION_CHANNELS:
+        destinations[country] = {
+            "enabled": data.get(f"{country}_enabled") == "1",
+            "channel": data.get(f"{country}_channel", ""),
+        }
+    try:
+        active_flights_settings.save_settings(
+            auto_enabled=data.get("auto_enabled") == "1",
+            destinations=destinations,
+            admin_id=request["session"]["admin_id"],
+        )
+    except (TypeError, ValueError) as exc:
+        raise web.HTTPBadRequest(text=str(exc)) from exc
+    raise web.HTTPSeeOther("/settings?notice=flight_reports_saved")
+
+
+async def publish_active_flight_report_action(request):
+    data = await request.post()
+    destination = str(data.get("destination") or "all").strip().upper()
+    if destination != "ALL" and destination not in active_flights_settings.DEFAULT_DESTINATION_CHANNELS:
+        raise web.HTTPBadRequest(text="Unknown active flight report destination")
+    try:
+        request.app["operations"].start_active_flight_report_publish(
+            destination=None if destination == "ALL" else destination,
+            requested_by=request["session"]["admin_id"],
+        )
+    except RuntimeError as exc:
+        raise web.HTTPConflict(text=str(exc)) from exc
+    except ValueError as exc:
+        raise web.HTTPBadRequest(text=str(exc)) from exc
+    raise web.HTTPSeeOther("/settings?notice=flight_report_started")
 
 
 async def data_cell(request):
@@ -2722,6 +2875,7 @@ def create_app(console_ui=None, message_manager=None):
     initialize_auth()
     backoffice_data.initialize()
     backoffice_settings.initialize()
+    active_flights_settings.initialize()
     data_normalizer.initialize()
     app = web.Application(middlewares=[_security], client_max_size=2 * 1024 * 1024)
     app["operations"] = BackofficeOperations(console_ui=console_ui)
@@ -2747,6 +2901,8 @@ def create_app(console_ui=None, message_manager=None):
                     web.post("/normalization/apply-transfer-cities", apply_transfer_city_normalization),
                     web.post("/normalization/fill-transfer-provinces", fill_transfer_provinces),
                     web.post("/settings/save", save_setting),
+                    web.post("/settings/active-flight-reports/save", save_active_flight_report_settings),
+                    web.post("/settings/active-flight-reports/publish", publish_active_flight_report_action),
                     web.post("/settings/reset", reset_setting),
                     web.get("/data/cell", data_cell),
                     web.post("/data/cell", save_data_cell),

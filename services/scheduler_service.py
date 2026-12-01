@@ -222,6 +222,80 @@ class SchedulerService:
 
             return processing_stats, classification_stats, extraction_stats
 
+    async def _publish_active_flight_reports(self):
+        """Publish opt-in destination reports without affecting the crawl cycle.
+
+        The existing pipeline lock is shared with Back Office manual publishing,
+        so the two entry points cannot send the same report concurrently.
+        """
+        lock = getattr(self, "_pipeline_lock", None)
+        if lock is None:
+            # Keep lightweight SchedulerService test doubles compatible.
+            lock = asyncio.Lock()
+            self._pipeline_lock = lock
+
+        async with lock:
+            channels = {}
+            try:
+                from reports.active_flights import build_active_flight_reports
+                from reports.active_flights_publisher import publish_active_flight_reports
+                from reports.active_flights_settings import (
+                    enabled_destination_channels,
+                    get_settings,
+                    record_publish_failure,
+                    record_publish_results,
+                )
+
+                settings = get_settings()
+                if not settings["auto_enabled"]:
+                    logger.info("Automatic active flight reports are disabled.")
+                    return {"status": "disabled", "sent": 0, "failed": 0}
+
+                channels = enabled_destination_channels()
+                if not channels:
+                    logger.info("No active flight report destinations are enabled.")
+                    return {"status": "skipped", "sent": 0, "failed": 0}
+
+                if not str(getattr(self.monitor, "token", "") or "").strip():
+                    raise RuntimeError("Telegram Bot token is not configured")
+
+                report = await asyncio.to_thread(
+                    build_active_flight_reports, tuple(channels)
+                )
+                result = await publish_active_flight_reports(
+                    self.monitor, channels, report=report
+                )
+                record_publish_results(report, result)
+                logger.info("Automatic active flight reports published: %s", result)
+                return result
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.exception("Automatic active flight report publication failed")
+                if channels:
+                    try:
+                        from reports.active_flights_settings import record_publish_failure
+                        record_publish_failure(
+                            channels,
+                            f"{exc.__class__.__name__}: {exc}",
+                        )
+                    except Exception:
+                        logger.exception("Could not persist active flight report failure")
+                try:
+                    await self.monitor.error(
+                        "ERROR",
+                        "services.scheduler_service",
+                        f"Automatic active flight report failed: {exc}",
+                    )
+                except Exception:
+                    logger.exception("Could not send active flight report error alert")
+                return {
+                    "status": "failed",
+                    "sent": 0,
+                    "failed": 1,
+                    "error": str(exc)[:500],
+                }
+
     @staticmethod
     def _normalize_crawl_stats(result):
         if isinstance(result, dict):
@@ -267,6 +341,7 @@ class SchedulerService:
                     )
 
                 completed = 0
+                cycle_stopped = False
                 # Shuffle a copy for every full cycle. Keep the selected channel
                 # list unchanged so scheduling identity and future cycles remain
                 # stable, and visit every selected channel exactly once.
@@ -304,18 +379,25 @@ class SchedulerService:
                     completed += 1
 
                     if isinstance(crawl_result, dict) and crawl_result.get("stopped"):
+                        cycle_stopped = True
                         print(
                             f"{Fore.YELLOW}⚠️ CRAWL STOPPED BY OPERATOR: "
                             f"@{channel_username}"
                         )
                         break
 
-                print(
-                    f"{Fore.GREEN}✅ FULL CRAWL CYCLE COMPLETED: "
-                    f"{completed}/{total} channel(s)"
-                )
+                if completed == total and not cycle_stopped:
+                    print(
+                        f"{Fore.GREEN}✅ FULL CRAWL CYCLE COMPLETED: "
+                        f"{completed}/{total} channel(s)"
+                    )
+                else:
+                    print(
+                        f"{Fore.YELLOW}⚠️ FULL CRAWL CYCLE INCOMPLETE: "
+                        f"{completed}/{total} channel(s)"
+                    )
 
-                if completed == total:
+                if completed == total and not cycle_stopped:
                     await self._run_post_crawl_pipeline(
                         client,
                         f"{total} channels",
@@ -326,17 +408,19 @@ class SchedulerService:
                         await self.monitor.broadcast_transfer_live()
                         print(f"{Fore.GREEN}✅ Automatic transfer-live summary sent.")
                     except Exception as exc:
-                        await self.monitor.error(
-                            "ERROR",
-                            "services.scheduler_service",
-                            f"Automatic transfer-live report failed: {exc}",
-                        )
-                else:
-                    print(
-                        f"{Fore.YELLOW}⚠️ Full crawl cycle was incomplete; "
-                        "automatic transfer-live summary was not sent."
-                    )
+                        logger.exception("Automatic transfer-live report failed")
+                        try:
+                            await self.monitor.error(
+                                "ERROR",
+                                "services.scheduler_service",
+                                f"Automatic transfer-live report failed: {exc}",
+                            )
+                        except Exception:
+                            logger.exception("Could not send transfer-live error alert")
 
+                    # Keep this immediately after transfer-live publication. The
+                    # report helper isolates its own failures from the crawl cycle.
+                    await self._publish_active_flight_reports()
                 first_cycle = False
                 next_run_at = time.monotonic() + interval_minutes * 60
             except asyncio.CancelledError:

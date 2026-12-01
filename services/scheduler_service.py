@@ -240,6 +240,7 @@ class SchedulerService:
                 from reports.active_flights import build_active_flight_reports
                 from reports.active_flights_publisher import publish_active_flight_reports
                 from reports.active_flights_settings import (
+                    enabled_all_countries_channel,
                     enabled_destination_channels,
                     get_settings,
                     record_publish_failure,
@@ -252,6 +253,9 @@ class SchedulerService:
                     return {"status": "disabled", "sent": 0, "failed": 0}
 
                 channels = enabled_destination_channels()
+                all_countries_channel = enabled_all_countries_channel()
+                if all_countries_channel:
+                    channels["ALL"] = all_countries_channel
                 if not channels:
                     logger.info("No active flight report destinations are enabled.")
                     return {"status": "skipped", "sent": 0, "failed": 0}

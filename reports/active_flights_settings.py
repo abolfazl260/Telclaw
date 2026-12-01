@@ -19,6 +19,7 @@ DEFAULT_DESTINATION_CHANNELS = {
     "IT": "@italy_cargo_advertio",
 }
 DESTINATION_NAMES = {"CA": "Canada", "DE": "Germany", "RU": "Russia", "IT": "Italy"}
+DEFAULT_ALL_COUNTRIES_CHANNEL = "@Advertio_cargo"
 
 AUTO_ENABLED_KEY = "ACTIVE_FLIGHT_REPORT_AUTO_ENABLED"
 _TRUE = {"1", "true", "yes", "on"}
@@ -60,6 +61,8 @@ def initialize():
     for country, channel in DEFAULT_DESTINATION_CHANNELS.items():
         defaults[_key(country, "ENABLED")] = "true"
         defaults[_key(country, "CHANNEL")] = channel
+    defaults[_key("ALL", "ENABLED")] = "true"
+    defaults[_key("ALL", "CHANNEL")] = DEFAULT_ALL_COUNTRIES_CHANNEL
 
     now = datetime.now(timezone.utc).isoformat()
     conn = get_connection()
@@ -108,9 +111,26 @@ def get_settings():
             "latest_messages_sent": _optional_int(values.get(_key(country, "LAST_MESSAGES_SENT"))),
             "latest_error": values.get(_key(country, "LAST_ERROR")),
         }
+    all_countries = {
+        "country": "ALL",
+        "name": "All countries",
+        "enabled": _parse_bool(
+            values.get(_key("ALL", "ENABLED"), "true"),
+            field="ALL enabled",
+        ),
+        "channel": values.get(_key("ALL", "CHANNEL"), DEFAULT_ALL_COUNTRIES_CHANNEL),
+        "latest_status": values.get(_key("ALL", "LAST_STATUS"), "never"),
+        "latest_attempt_at": values.get(_key("ALL", "LAST_ATTEMPT_AT")),
+        "latest_success_at": values.get(_key("ALL", "LAST_SUCCESS_AT")),
+        "latest_active_count": _optional_int(values.get(_key("ALL", "LAST_ACTIVE_COUNT"))),
+        "latest_advertio_count": _optional_int(values.get(_key("ALL", "LAST_ADVERTIO_COUNT"))),
+        "latest_messages_sent": _optional_int(values.get(_key("ALL", "LAST_MESSAGES_SENT"))),
+        "latest_error": values.get(_key("ALL", "LAST_ERROR")),
+    }
     return {
         "auto_enabled": _parse_bool(values.get(AUTO_ENABLED_KEY, "false"), field="auto_enabled"),
         "destinations": destinations,
+        "all_countries": all_countries,
     }
 
 
@@ -123,7 +143,7 @@ def _optional_int(value):
         return None
 
 
-def save_settings(*, auto_enabled, destinations, admin_id=None):
+def save_settings(*, auto_enabled, destinations, all_countries=None, admin_id=None):
     """Validate all values first, then persist the complete form atomically."""
     enabled_auto = _parse_bool(auto_enabled, field="auto_enabled")
     if not isinstance(destinations, Mapping):
@@ -141,8 +161,26 @@ def save_settings(*, auto_enabled, destinations, admin_id=None):
             "channel": _normalize_channel(values.get("channel"), country=code),
         }
 
+    normalized_all = None
+    if all_countries is not None:
+        if not isinstance(all_countries, Mapping):
+            raise TypeError("all_countries must be a mapping")
+        normalized_all = {
+            "enabled": _parse_bool(
+                all_countries.get("enabled", False), field="ALL enabled"
+            ),
+            "channel": _normalize_channel(
+                all_countries.get("channel"), country="ALL"
+            ),
+        }
+
     now = datetime.now(timezone.utc).isoformat()
     updates = [(AUTO_ENABLED_KEY, "true" if enabled_auto else "false")]
+    if normalized_all is not None:
+        updates.extend([
+            (_key("ALL", "ENABLED"), "true" if normalized_all["enabled"] else "false"),
+            (_key("ALL", "CHANNEL"), normalized_all["channel"]),
+        ])
     for country, values in normalized.items():
         updates.extend([
             (_key(country, "ENABLED"), "true" if values["enabled"] else "false"),
@@ -177,6 +215,15 @@ def enabled_destination_channels():
     }
 
 
+def enabled_all_countries_channel():
+    """Return the global all-countries Telegram channel when enabled."""
+    item = get_settings().get("all_countries") or {}
+    if not item.get("enabled"):
+        return None
+    channel = str(item.get("channel") or "").strip()
+    return channel or None
+
+
 def record_publish_results(report, result, *, admin_id=None):
     """Persist per-destination attempt state and retain the last successful timestamp."""
     destinations_report = (
@@ -190,9 +237,15 @@ def record_publish_results(report, result, *, admin_id=None):
 
     for country, outcome in result_destinations.items():
         code = str(country or "").strip().upper()
-        if code not in DEFAULT_DESTINATION_CHANNELS or not isinstance(outcome, dict):
+        if (
+            code != "ALL" and code not in DEFAULT_DESTINATION_CHANNELS
+        ) or not isinstance(outcome, dict):
             continue
-        detail = destinations_report.get(code, {})
+        detail = (
+            report.get("all_countries", {})
+            if code == "ALL" and isinstance(report, dict)
+            else destinations_report.get(code, {})
+        )
         if not isinstance(detail, dict):
             detail = {}
         sent = max(0, int(outcome.get("sent") or 0))
@@ -224,7 +277,7 @@ def record_publish_failure(destination_codes, error, *, admin_id=None):
     updates = []
     for value in destination_codes:
         country = str(value or "").strip().upper()
-        if country not in DEFAULT_DESTINATION_CHANNELS:
+        if country != "ALL" and country not in DEFAULT_DESTINATION_CHANNELS:
             continue
         updates.extend([
             (_key(country, "LAST_STATUS"), "failed"),

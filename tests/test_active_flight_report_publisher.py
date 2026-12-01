@@ -191,6 +191,53 @@ async def test_custom_channels_are_normalized_and_only_requested_destinations_ar
 
 
 @pytest.mark.asyncio
+async def test_all_countries_channel_publishes_each_discovered_destination(monkeypatch):
+    report = {
+        "destinations": {
+            "CA": _destination("CA", [_group("IR", _ad(1, "Tehran"))]),
+            "US": _destination("US", [_group("TR", _ad(2, "Istanbul"))]),
+        },
+        "all_countries": {
+            "active_count": 2,
+            "advertio_published_count": 0,
+            "destination_count": 2,
+        },
+    }
+    built_for = []
+
+    def fake_builder(countries):
+        built_for.append(tuple(countries))
+        return report
+
+    monkeypatch.setattr(publisher, "build_active_flight_reports", fake_builder)
+    monitor = FakeMonitor()
+
+    result = await publisher.publish_active_flight_reports(
+        monitor,
+        {"ALL": "@Advertio_cargo"},
+        today=date(2026, 12, 1),
+    )
+
+    assert built_for == [("ALL",)]
+    assert result["sent"] == 2
+    assert result["failed"] == 0
+    assert result["destinations"]["ALL"]["status"] == "sent"
+    assert {
+        group["destination_country"]
+        for group in result["destinations"]["ALL"]["groups"]
+    } == {"CA", "US"}
+    assert [payload["chat_id"] for _, payload in monitor.calls] == [
+        "@Advertio_cargo", "@Advertio_cargo"
+    ]
+    combined_html = "\n".join(
+        payload["rich_message"]["html"] for _, payload in monitor.calls
+    )
+    assert "Canada" in combined_html
+    assert "United States" in combined_html
+    assert "Toronto" in combined_html
+
+
+@pytest.mark.asyncio
 async def test_empty_channel_mapping_does_not_build_or_send(monkeypatch):
     def unexpected_builder(_destinations):
         raise AssertionError("report builder should not run without destinations")

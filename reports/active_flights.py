@@ -55,6 +55,10 @@ def _normalize_destinations(destinations):
     normalized = []
     for value in destinations:
         country = str(value or "").strip().upper()
+        if country == "ALL":
+            if country not in normalized:
+                normalized.append(country)
+            continue
         if not re.fullmatch(r"[A-Z]{2}", country) or country in {"XX", "ZZ"}:
             raise ValueError(f"Invalid destination country code: {value!r}")
         if country not in normalized:
@@ -145,6 +149,51 @@ def _advertio_published_counts(conn, destinations):
     return counts
 
 
+def _advertio_published_total_count(conn):
+    """Count distinct cargo listings currently known as Active on Advertio."""
+    tables = {
+        row["name"]
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    }
+    required_tables = {"advertio_cargo_deliveries", "advertio_listing_identity", "transferlist"}
+    if not required_tables.issubset(tables):
+        return None
+
+    required_columns = {
+        "advertio_cargo_deliveries": {"processed_message_id", "status", "lead_id"},
+        "advertio_listing_identity": {
+            "host", "category", "local_id", "lead_id", "remote_status",
+        },
+        "transferlist": {"processed_message_id", "destination_country"},
+    }
+    for table, required in required_columns.items():
+        if not required.issubset(_table_columns(conn, table)):
+            return None
+
+    host = str(config.ADVERTIO_BASE_URL or "").rstrip("/")
+    try:
+        row = conn.execute(
+            """SELECT COUNT(DISTINCT d.processed_message_id) AS published_count
+                 FROM advertio_cargo_deliveries AS d
+                 JOIN advertio_listing_identity AS i
+                   ON i.host=? AND i.category='cargo'
+                  AND i.local_id=d.processed_message_id
+                  AND i.lead_id=d.lead_id
+                 JOIN transferlist AS t
+                   ON t.processed_message_id=d.processed_message_id
+                WHERE d.status='sent'
+                  AND LOWER(TRIM(COALESCE(i.remote_status,'')))='active'
+                  AND UPPER(TRIM(COALESCE(t.destination_country,''))) GLOB '[A-Z][A-Z]'
+                  AND UPPER(TRIM(COALESCE(t.destination_country,''))) NOT IN ('XX','ZZ')""",
+            (host,),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    return int(row["published_count"] or 0)
+
+
 def _advertisement(row):
     advertisement = {"message_row_id": int(row["message_row_id"])}
     for field in _ADVERTISEMENT_FIELDS:
@@ -175,7 +224,25 @@ def build_active_flight_reports(destination_countries=None):
     if not destinations:
         return {"generated_at": generated_at, "destinations": {}}
 
-    placeholders = ",".join("?" for _ in destinations)
+    include_all_countries = "ALL" in destinations
+    requested_countries = tuple(
+        country for country in destinations if country != "ALL"
+    )
+    if include_all_countries:
+        country_filter = (
+            "UPPER(TRIM(t.destination_country)) GLOB '[A-Z][A-Z]' "
+            "AND UPPER(TRIM(t.destination_country)) NOT IN ('XX','ZZ')"
+        )
+        country_params = ()
+    elif requested_countries:
+        placeholders = ",".join("?" for _ in requested_countries)
+        country_filter = (
+            f"UPPER(TRIM(t.destination_country)) IN ({placeholders})"
+        )
+        country_params = requested_countries
+    else:
+        return {"generated_at": generated_at, "destinations": {}}
+
     with closing(database.get_connection()) as conn:
         active_transferlive_cohort(conn, materialize=True)
         rows = conn.execute(
@@ -190,13 +257,25 @@ def build_active_flight_reports(destination_countries=None):
                   FROM live_transfer_ids AS live
                   JOIN messages AS m ON m.id=live.message_row_id
                   JOIN transferlist AS t ON t.processed_message_id=m.id
-                 WHERE UPPER(TRIM(t.destination_country)) IN ({placeholders})
+                 WHERE {country_filter}
                  ORDER BY UPPER(TRIM(t.destination_country)),
                           date(substr(t.departure_date,1,10)),
                           UPPER(TRIM(t.origin_country)), m.id""",
-            destinations,
+            country_params,
         ).fetchall()
+        if include_all_countries:
+            discovered = {
+                str(row["destination_country"] or "").strip().upper()
+                for row in rows
+            }
+            destinations = tuple(sorted(set(requested_countries) | discovered))
+        else:
+            destinations = requested_countries
         published_counts = _advertio_published_counts(conn, destinations)
+        all_published_count = (
+            _advertio_published_total_count(conn)
+            if include_all_countries else None
+        )
 
     grouped = {country: defaultdict(list) for country in destinations}
     for row in rows:
@@ -223,4 +302,13 @@ def build_active_flight_reports(destination_countries=None):
             "origin_groups": origin_groups,
         }
 
-    return {"generated_at": generated_at, "destinations": reports}
+    result = {"generated_at": generated_at, "destinations": reports}
+    if include_all_countries:
+        result["all_countries"] = {
+            "active_count": sum(
+                item["active_count"] for item in reports.values()
+            ),
+            "advertio_published_count": all_published_count,
+            "destination_count": len(reports),
+        }
+    return result

@@ -78,6 +78,74 @@ async def test_active_flight_auto_report_uses_enabled_destinations_and_records_r
 
 
 @pytest.mark.asyncio
+async def test_active_flight_auto_report_includes_all_countries_channel(monkeypatch):
+    scheduler = SchedulerService.__new__(SchedulerService)
+    scheduler.monitor = FakeMonitor()
+    settings = {
+        "auto_enabled": True,
+        "all_countries": {
+            "enabled": True,
+            "channel": "@Advertio_cargo",
+        },
+    }
+    monkeypatch.setattr(active_flights_settings, "get_settings", lambda: settings)
+    monkeypatch.setattr(
+        active_flights_settings,
+        "enabled_destination_channels",
+        lambda: {"CA": "@canada_cargo"},
+    )
+    built = []
+    report = {
+        "destinations": {
+            "CA": {
+                "destination_country": "CA",
+                "active_count": 1,
+                "advertio_published_count": 0,
+                "origin_groups": [],
+            },
+        },
+        "all_countries": {
+            "active_count": 5,
+            "advertio_published_count": 2,
+            "destination_count": 5,
+        },
+    }
+    monkeypatch.setattr(
+        active_flights,
+        "build_active_flight_reports",
+        lambda countries: (built.append(tuple(countries)) or report),
+    )
+
+    async def publish(_monitor, channels, *, report):
+        assert channels == {
+            "CA": "@canada_cargo",
+            "ALL": "@Advertio_cargo",
+        }
+        return {
+            "sent": 1,
+            "failed": 0,
+            "destinations": {
+                "CA": {"status": "sent", "sent": 1, "groups": []},
+                "ALL": {"status": "sent", "sent": 1, "groups": []},
+            },
+        }
+
+    monkeypatch.setattr(active_flights_publisher, "publish_active_flight_reports", publish)
+    recorded = []
+    monkeypatch.setattr(
+        active_flights_settings,
+        "record_publish_results",
+        lambda actual_report, actual_result: recorded.append((actual_report, actual_result)),
+    )
+
+    result = await scheduler._publish_active_flight_reports()
+
+    assert built == [("CA", "ALL")]
+    assert result["sent"] == 1
+    assert recorded == [(report, result)]
+
+
+@pytest.mark.asyncio
 async def test_active_flight_auto_report_failure_is_persisted_and_does_not_escape(monkeypatch):
     scheduler = SchedulerService.__new__(SchedulerService)
     scheduler.monitor = FakeMonitor()

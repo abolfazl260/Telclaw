@@ -92,12 +92,16 @@
       "invite_link": "https://t.me/+BlviDU3G7OPUZOpuFEEuKg"
     },
     {
+      "name": "Canada Workers",
       "username": "Canadaworkers",
-      "enabled": true
+      "country": "Canada",
+      "description": "Employment and job-opportunity information related to Canada."
     },
     {
+      "name": "Job Iran 639",
       "username": "jobiran639",
-      "enabled": true
+      "country": "Canada",
+      "description": "Job-opportunity information related to Canada."
     }
   ],
   "Canada_Immigrate": [
@@ -308,28 +312,40 @@
       "description": "Luxury housing and real-estate listings in Toronto."
     },
     {
+      "name": "Montreal Houses",
       "username": "montrealhouses",
-      "enabled": true
+      "country": "Canada",
+      "description": "Housing and rental listings related to Montreal, Canada."
     },
     {
+      "name": "Our Ukrainians in Toronto",
       "username": "ourukrainiansintoronto",
-      "enabled": true
+      "country": "Canada",
+      "description": "Housing and rental information related to Toronto, Canada."
     },
     {
+      "name": "WHMFI",
       "username": "whmfi",
-      "enabled": true
+      "country": "Canada",
+      "description": "User-submitted source in the Canada housing and rental category."
     },
     {
+      "name": "Toronto Toronto",
       "username": "toronto_toronto",
-      "enabled": true
+      "country": "Canada",
+      "description": "Housing and rental information related to Toronto, Canada."
     },
     {
+      "name": "Real Estate BC",
       "username": "RealEstate_BC",
-      "enabled": true
+      "country": "Canada",
+      "description": "Real-estate and housing information for British Columbia, Canada."
     },
     {
+      "name": "Mg6H3q4878U2OTAx",
       "username": "Mg6H3q4878U2OTAx",
-      "enabled": true
+      "country": "Canada",
+      "description": "User-submitted source in the Canada housing and rental category."
     }
   ],
   "channelCanadaHouse": [
@@ -732,12 +748,16 @@
       "description": "Flight and passenger cargo coordination related to Australia."
     },
     {
+      "name": "Koolbar HHN",
       "username": "KoolbarHHN",
-      "enabled": true
+      "country": "Canada",
+      "description": "Passenger travel, flight, and cargo information related to Canada."
     },
     {
+      "name": "Pakat Europe",
       "username": "PakatEUROPE",
-      "enabled": true
+      "country": "Canada",
+      "description": "Passenger travel, flight, and cargo information related to Canada."
     }
   ],
   "Canada_Language": [
@@ -816,16 +836,22 @@
       "description": "Local marketplace and sales listings in Toronto."
     },
     {
+      "name": "Toronto Needs",
       "username": "TORONTO_NEEDS",
-      "enabled": true
+      "country": "Canada",
+      "description": "Marketplace and local-needs listings related to Toronto, Canada."
     },
     {
+      "name": "UCCMB",
       "username": "uccmb",
-      "enabled": true
+      "country": "Canada",
+      "description": "User-submitted marketplace source in the Canada category."
     },
     {
+      "name": "UkrKanada",
       "username": "ukrkanada",
-      "enabled": true
+      "country": "Canada",
+      "description": "Marketplace and classified information related to Canada."
     }
   ],
   "Canada_Education": [
@@ -892,20 +918,28 @@
       "description": "Job posting and recruitment network in Canada."
     },
     {
+      "name": "Toronto Ontario",
       "username": "Toronto_Ontario",
-      "enabled": true
+      "country": "Canada",
+      "description": "Community information and discussions for Toronto and Ontario, Canada."
     },
     {
+      "name": "Toronto IR",
       "username": "TorontoIR",
-      "enabled": true
+      "country": "Canada",
+      "description": "Iranian community information and discussions in Toronto, Canada."
     },
     {
+      "name": "Ukraine 2 Canada",
       "username": "Ukraine2Canada",
-      "enabled": true
+      "country": "Canada",
+      "description": "Ukrainian community information and discussions related to Canada."
     },
     {
+      "name": "Iranian Calgary",
       "username": "Iranian_Calgary",
-      "enabled": true
+      "country": "Canada",
+      "description": "Iranian community information and discussions in Calgary, Canada."
     }
   ],
   "Canada_Other": [

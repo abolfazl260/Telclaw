@@ -201,41 +201,63 @@ def test_canada_job_private_invite_is_not_scheduled_for_crawling():
     from pathlib import Path
     import json
 
-    categories = json.loads((Path(__file__).resolve().parents[1] / "channels.json").read_text())
+    categories = json.loads((Path(__file__).resolve().parents[1] / "channels.json").read_text(encoding="utf-8"))
+
     class Data:
         def channels_for_category(self, category):
-            return categories[category]
+            # Match ChannelService: explicitly disabled entries are not returned.
+            return [
+                channel for channel in categories[category]
+                if isinstance(channel, dict) and channel.get("enabled") is not False
+            ]
 
     class FakeScheduler:
         def __init__(self):
             self.calls = []
+
         def schedule_cycle(self, client, channels, *args, **kwargs):
             self.calls.append(list(channels))
             return "scheduled"
+
+    expected_channels = []
+    scheduled_usernames = set()
+    for channel in categories["Canada_Job"]:
+        if not isinstance(channel, dict) or channel.get("enabled") is False:
+            continue
+        username = channel.get("username")
+        if not username:
+            continue
+        normalized = username.lower().lstrip("@")
+        if normalized in scheduled_usernames:
+            continue
+        scheduled_usernames.add(normalized)
+        expected_channels.append(username)
 
     scheduler = FakeScheduler()
     crawler = CrawlerService(Data(), scheduler)
     result = crawler.schedule_categories(
         None, ["Canada_Job"], date.today(), date.today(), channel_interval_minutes=0,
     )
+
     assert result == ["scheduled"]
     channels = scheduler.calls[0]
-    assert 21 <= len(channels) <= len(categories["Canada_Job"])
+    assert len(channels) == len(expected_channels)
+    assert channels == expected_channels
     assert all(not channel.startswith("https://t.me/+") for channel in channels)
     assert "VancouverIranian" in channels
 
 
-def test_channel_inventory_counts_do_not_drop_below_baseline():
-    """Every category must retain its recorded minimum inventory; additions remain allowed."""
+def test_channel_inventory_matches_exact_category_counts():
+    """Detect any unreviewed addition or deletion in the channel inventory."""
     from pathlib import Path
     import json
 
     file = Path(__file__).resolve().parents[1] / "channels.json"
     categories = json.loads(file.read_text(encoding="utf-8"))
-    minimum_counts = {
+    expected_counts = {
         "Canada_Job": 22,
         "Canada_Immigrate": 16,
-        "Canada_Rent": 34,
+        "Canada_Rent": 35,
         "channelCanadaHouse": 13,
         "Canada_Flight": 55,
         "Canada_Language": 1,
@@ -249,11 +271,13 @@ def test_channel_inventory_counts_do_not_drop_below_baseline():
         "soon": 6,
     }
 
-    for category, minimum_count in minimum_counts.items():
-        assert category in categories, f"Missing channel category: {category}"
+    assert set(categories) == set(expected_counts), (
+        "Channel category keys changed; review the inventory and expected counts."
+    )
+    for category, expected_count in expected_counts.items():
         actual_count = len(categories[category])
-        assert actual_count >= minimum_count, (
-            f"{category} has {actual_count} entries; expected at least "
-            f"{minimum_count}. Update the baseline only after an intentional "
-            "inventory review."
+        assert actual_count == expected_count, (
+            f"{category} has {actual_count} entries; expected exactly "
+            f"{expected_count}. Review every added/removed channel before "
+            "updating this expected count."
         )

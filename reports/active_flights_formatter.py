@@ -96,6 +96,7 @@ def _ad_entry(index: int, advertisement: dict, today: date) -> tuple[str, date |
     """Render one advertisement as origin, destination, date and remaining-time cells."""
     origin_city = _text(advertisement.get("origin_city"), fallback="نامشخص")
     destination_city = _text(advertisement.get("destination_city"), fallback="نامشخص")
+    origin_cell = f"{index}. {origin_city}"
 
     departure = _flight_date(advertisement.get("departure_date"))
     if departure is None:
@@ -108,7 +109,7 @@ def _ad_entry(index: int, advertisement: dict, today: date) -> tuple[str, date |
 
     return (
         "<tr>"
-        f"<td>{origin_city}</td>"
+        f"<td>{origin_cell}</td>"
         f"<td>{destination_city}</td>"
         f"<td align=\"center\">{flight_date}</td>"
         f"<td align=\"center\">{remaining}</td>"

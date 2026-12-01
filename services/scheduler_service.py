@@ -367,10 +367,16 @@ class SchedulerService:
                         )
                         break
 
-                print(
-                    f"{Fore.GREEN}✅ FULL CRAWL CYCLE COMPLETED: "
-                    f"{completed}/{total} channel(s)"
-                )
+                if completed == total and not cycle_stopped:
+                    print(
+                        f"{Fore.GREEN}✅ FULL CRAWL CYCLE COMPLETED: "
+                        f"{completed}/{total} channel(s)"
+                    )
+                else:
+                    print(
+                        f"{Fore.YELLOW}⚠️ FULL CRAWL CYCLE INCOMPLETE: "
+                        f"{completed}/{total} channel(s)"
+                    )
 
                 if completed == total and not cycle_stopped:
                     await self._run_post_crawl_pipeline(
@@ -396,12 +402,6 @@ class SchedulerService:
                     # Keep this immediately after transfer-live publication. The
                     # report helper isolates its own failures from the crawl cycle.
                     await self._publish_active_flight_reports()
-                else:
-                    print(
-                        f"{Fore.YELLOW}⚠️ Full crawl cycle was incomplete; "
-                        "automatic transfer-live summary was not sent."
-                    )
-
                 first_cycle = False
                 next_run_at = time.monotonic() + interval_minutes * 60
             except asyncio.CancelledError:

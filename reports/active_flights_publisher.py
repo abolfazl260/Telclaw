@@ -48,7 +48,7 @@ async def publish_active_flight_reports(
     report=None,
     today=None,
 ):
-    """Publish each active origin group through the existing Telegram Bot API.
+    """Publish each active origin group as a native Telegram Rich Message.
 
     The TelegramMonitor API client is used intentionally: it already applies
     the shared bot rate limiter and handles Telegram 429 responses.
@@ -130,12 +130,14 @@ async def publish_active_flight_reports(
             for part, message in enumerate(messages, 1):
                 payload = {
                     "chat_id": channel,
-                    "text": message,
-                    "parse_mode": "HTML",
-                    "disable_web_page_preview": True,
+                    "rich_message": {
+                        "html": message,
+                        "is_rtl": True,
+                        "skip_entity_detection": False,
+                    },
                 }
                 try:
-                    await monitor._api("sendMessage", payload)
+                    await monitor._api("sendRichMessage", payload)
                 except Exception as exc:
                     error = _safe_error(monitor, exc)
                     group_result["failed"] += 1

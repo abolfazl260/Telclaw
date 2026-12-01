@@ -2575,7 +2575,7 @@ def _active_flight_reports_settings_html(settings, operation_state, csrf):
     return f"""
     <section class="backoffice-panel active-flight-reports">
       <h2>Active Flight Reports</h2>
-      <p class="backoffice-muted">Manage the Canada, Germany and Russia report destinations. Settings are persisted in SQLite.
+      <p class="backoffice-muted">Manage the Canada, Germany, Russia and Italy report destinations. Settings are persisted in SQLite.
       Manual publishing remains available when automatic publishing is disabled.</p>
       <form method="post" action="/settings/active-flight-reports/save">
         <input type="hidden" name="csrf" value="{csrf}">

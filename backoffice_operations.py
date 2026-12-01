@@ -782,7 +782,11 @@ class BackofficeOperations:
         from reports.active_flights_settings import DEFAULT_DESTINATION_CHANNELS
 
         country = str(destination or "").strip().upper() or None
-        if country is not None and country not in DEFAULT_DESTINATION_CHANNELS:
+        if (
+            country is not None
+            and country != "ALL"
+            and country not in DEFAULT_DESTINATION_CHANNELS
+        ):
             raise ValueError("Unknown active flight report destination")
 
         async def operation(_stop_event):
@@ -807,6 +811,20 @@ class BackofficeOperations:
                             and item.get("enabled")
                             and item.get("channel")
                         }
+                        all_countries = settings.get("all_countries") or {}
+                        if (
+                            all_countries.get("enabled")
+                            and all_countries.get("channel")
+                        ):
+                            channels["ALL"] = all_countries["channel"]
+                    elif country == "ALL":
+                        # An explicit all-countries manual action remains
+                        # available even when automatic publishing is disabled.
+                        channels = {
+                            "ALL": (settings.get("all_countries") or {}).get(
+                                "channel", ""
+                            )
+                        }
                     else:
                         # An explicit one-destination manual action is an
                         # administrator override even when auto delivery is off.
@@ -814,6 +832,11 @@ class BackofficeOperations:
                             country: settings["destinations"][country]["channel"]
                         }
 
+                    channels = {
+                        code: channel
+                        for code, channel in channels.items()
+                        if channel
+                    }
                     if not channels:
                         return {
                             "sent": 0,

@@ -807,11 +807,10 @@ class BackofficeOperations:
                     "manual": True,
                 }
 
-            monitor = get_telegram_monitor()
-            if not str(getattr(monitor, "token", "") or "").strip():
-                raise RuntimeError("Telegram Bot token is not configured")
-
             try:
+                monitor = get_telegram_monitor()
+                if not str(getattr(monitor, "token", "") or "").strip():
+                    raise RuntimeError("Telegram Bot token is not configured")
                 report = await asyncio.to_thread(
                     build_active_flight_reports, tuple(channels)
                 )

@@ -29,6 +29,9 @@ def test_defaults_register_all_destinations_and_persist_admin_changes(active_rep
     assert defaults["destinations"]["RU"]["channel"] == "@cargo_advertio_ru"
     assert defaults["destinations"]["IT"]["name"] == "Italy"
     assert defaults["destinations"]["IT"]["channel"] == "@italy_cargo_advertio"
+    assert defaults["all_countries"]["name"] == "All countries"
+    assert defaults["all_countries"]["channel"] == "@Advertio_cargo"
+    assert defaults["all_countries"]["enabled"] is True
     assert all(item["enabled"] for item in defaults["destinations"].values())
 
     updated = active_flights_settings.save_settings(
@@ -39,6 +42,7 @@ def test_defaults_register_all_destinations_and_persist_admin_changes(active_rep
             "RU": {"enabled": False, "channel": "@cargo_advertio_ru"},
             "IT": {"enabled": True, "channel": "@italy_cargo_advertio"},
         },
+        all_countries={"enabled": True, "channel": "@Advertio_cargo"},
         admin_id=77,
     )
     assert updated["auto_enabled"] is True
@@ -52,6 +56,8 @@ def test_defaults_register_all_destinations_and_persist_admin_changes(active_rep
     assert reopened["destinations"]["CA"]["channel"] == "@new_canada_channel"
     assert reopened["destinations"]["RU"]["enabled"] is False
     assert reopened["destinations"]["IT"]["channel"] == "@italy_cargo_advertio"
+    assert reopened["all_countries"]["enabled"] is True
+    assert reopened["all_countries"]["channel"] == "@Advertio_cargo"
 
 
 @pytest.mark.parametrize(
@@ -70,6 +76,10 @@ def test_invalid_channel_is_rejected_without_partially_saving_settings(active_re
 
 def test_publish_result_metadata_is_persisted_per_destination(active_report_db):
     report = {
+        "all_countries": {
+            "active_count": 22,
+            "advertio_published_count": 18,
+        },
         "destinations": {
             "CA": {
                 "active_count": 12,
@@ -83,6 +93,11 @@ def test_publish_result_metadata_is_persisted_per_destination(active_report_db):
     }
     result = {
         "destinations": {
+            "ALL": {
+                "status": "sent", "sent": 5, "failed": 0,
+                "groups": [{"destination_country": "US", "origin_country": "IR",
+                            "sent": 5, "failed": 0}],
+            },
             "CA": {
                 "status": "sent", "sent": 3, "failed": 0,
                 "groups": [{"origin_country": "IR", "sent": 3, "failed": 0}],
@@ -99,7 +114,13 @@ def test_publish_result_metadata_is_persisted_per_destination(active_report_db):
     settings = active_flights_settings.get_settings()
     canada = settings["destinations"]["CA"]
     germany = settings["destinations"]["DE"]
+    all_countries = settings["all_countries"]
 
+    assert all_countries["latest_status"] == "sent"
+    assert all_countries["latest_active_count"] == 22
+    assert all_countries["latest_advertio_count"] == 18
+    assert all_countries["latest_messages_sent"] == 5
+    assert all_countries["latest_success_at"]
     assert canada["latest_status"] == "sent"
     assert canada["latest_active_count"] == 12
     assert canada["latest_advertio_count"] == 146
@@ -137,6 +158,7 @@ async def test_manual_all_publishes_enabled_destinations_even_when_auto_is_disab
             }
             for country, item in settings["destinations"].items()
         },
+        all_countries={"enabled": True, "channel": "@Advertio_cargo"},
     )
     monitor = FakeMonitor()
     built = []
@@ -184,12 +206,13 @@ async def test_manual_all_publishes_enabled_destinations_even_when_auto_is_disab
 
     state = operations.state("active_flight_reports")
     assert state["status"] == "completed"
-    assert built == [("CA", "RU", "IT")]
+    assert built == [("CA", "RU", "IT", "ALL")]
     assert sent[0][0] is monitor
     assert sent[0][1] == {
         "CA": "@canada_cargo",
         "RU": "@cargo_advertio_ru",
         "IT": "@italy_cargo_advertio",
+        "ALL": "@Advertio_cargo",
     }
     assert state["result"]["manual"] is True
     assert active_flights_settings.get_settings()["destinations"]["CA"]["latest_status"] == "skipped"
@@ -316,6 +339,9 @@ async def test_settings_page_shows_destination_configuration_and_manual_actions(
     assert 'name="RU_channel"' in response.text
     assert 'name="IT_enabled"' in response.text
     assert 'name="IT_channel"' in response.text
+    assert 'name="ALL_enabled"' in response.text
+    assert 'name="ALL_channel"' in response.text
+    assert 'value="ALL"' in response.text
     assert 'value="all"' in response.text
     assert 'value="CA"' in response.text
     assert "Last successful publish:" in response.text
@@ -346,6 +372,8 @@ async def test_settings_post_persists_values_and_redirects(active_report_db):
                 "RU_channel": "@russia_report",
                 "IT_enabled": "1",
                 "IT_channel": "@italy_cargo_advertio",
+                "ALL_enabled": "1",
+                "ALL_channel": "@Advertio_cargo",
             }
 
     request = Request(session={"admin_id": 321})
@@ -360,6 +388,8 @@ async def test_settings_post_persists_values_and_redirects(active_report_db):
     assert settings["destinations"]["RU"]["channel"] == "@russia_report"
     assert settings["destinations"]["IT"]["enabled"] is True
     assert settings["destinations"]["IT"]["channel"] == "@italy_cargo_advertio"
+    assert settings["all_countries"]["enabled"] is True
+    assert settings["all_countries"]["channel"] == "@Advertio_cargo"
 
 
 @pytest.mark.asyncio

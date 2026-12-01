@@ -90,6 +90,7 @@ def test_reports_reuse_transferlive_cohort_and_group_by_origin(flight_report_db)
     _add_flight(2, origin="IR", destination="CA", departure_days=2, sender_id=100)
     _add_flight(3, origin="TR", destination="CA", departure_days=4, sender_id=200)
     _add_flight(4, origin="DE", destination="RU", departure_days=6, sender_id=300)
+    _add_flight(8, origin="IR", destination="IT", departure_days=5, sender_id=800)
     _add_flight(5, origin="IR", destination="CA", departure_days=-1, sender_id=400)
     _add_flight(6, origin="??", destination="CA", departure_days=3, sender_id=500)
     _add_flight(7, origin="IR", destination="CA", departure_days=3,
@@ -106,6 +107,7 @@ def test_reports_reuse_transferlive_cohort_and_group_by_origin(flight_report_db)
             for ad in group["advertisements"]] == [1, 3]
     assert report["destinations"]["DE"]["active_count"] == 0
     assert report["destinations"]["RU"]["active_count"] == 1
+    assert report["destinations"]["IT"]["active_count"] == 1
     assert report["generated_at"].endswith("+03:30")
 
 
@@ -117,6 +119,7 @@ def test_advertio_count_uses_sent_active_records_and_either_route_country(flight
     same_country = _add_flight(14, origin="CA", destination="CA", sender_id=140)
     duplicate_delivery = _add_flight(15, origin="IR", destination="CA", sender_id=150)
     wrong_country = _add_flight(16, origin="DE", destination="RU", sender_id=160)
+    italy_destination = _add_flight(17, origin="IR", destination="IT", sender_id=170)
 
     _record_advertio_publication(active_destination, host)
     _record_advertio_publication(active_origin, host)
@@ -128,20 +131,23 @@ def test_advertio_count_uses_sent_active_records_and_either_route_country(flight
         duplicate_delivery, host, delivery_status="already_existed"
     )
     _record_advertio_publication(wrong_country, host)
+    _record_advertio_publication(italy_destination, host)
 
     report = build_active_flight_reports()
     assert report["destinations"]["CA"]["advertio_published_count"] == 3
     assert report["destinations"]["RU"]["advertio_published_count"] == 2
     assert report["destinations"]["DE"]["advertio_published_count"] == 2
+    assert report["destinations"]["IT"]["advertio_published_count"] == 1
 
 
 def test_custom_destinations_are_normalized_and_validated(flight_report_db):
     _add_flight(21, origin="IR", destination="CA", sender_id=210)
 
-    report = build_active_flight_reports([" ca ", "CA", "RU"])
-    assert list(report["destinations"]) == ["CA", "RU"]
+    report = build_active_flight_reports([" ca ", "CA", "RU", "IT"])
+    assert list(report["destinations"]) == ["CA", "RU", "IT"]
     assert report["destinations"]["CA"]["active_count"] == 1
     assert report["destinations"]["RU"]["active_count"] == 0
+    assert report["destinations"]["IT"]["active_count"] == 1
 
     with pytest.raises(ValueError, match="Invalid destination country code"):
         build_active_flight_reports(["Canada"])

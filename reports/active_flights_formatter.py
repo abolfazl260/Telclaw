@@ -146,6 +146,7 @@ def _destination_header(
     active_count: int,
     published_count: int | None,
 ) -> str:
+    """Render the route heading, contact block and destination statistics table."""
     published = (
         "اطلاعات در دسترس نیست"
         if published_count is None
@@ -154,24 +155,20 @@ def _destination_header(
     return (
         "<h1>✈️ گزارش آگهی‌های فعال پرواز</h1>"
         f"<h2><b>مسیر: {_country_label(origin)} به {_country_label(destination)}</b></h2>"
-        f"<p>فهرست آگهی‌های فعال این مسیر شامل <b>{active_count:,} آگهی</b> ثبت‌شده در سامانه است.</p>"
         "<blockquote>"
-        "<h3>ℹ️ راه‌های ارتباط و پیگیری</h3>"
-        "<p>برای مشاهده آگهی‌ها و ارتباط با آگهی‌دهنده:</p>"
-        "<p>🌐 <b><a href=\"https://advertio.net\">Advertio.net</a></b> · وب‌سایت ↗</p>"
-        "<p>✈️ <b><a href=\"https://t.me/advertio_bot\">@advertio_bot</a></b> · ربات تلگرام ↗</p>"
-        "<p>🎧 <b>پشتیبانی:</b> "
-        '<a href="https://t.me/advertio_support">@advertio_support</a></p>'
+        "<p><b>ℹ️ راه‌های ارتباط و پیگیری</b></p>"
+        '<p>🌐 <a href="https://advertio.net"><b>Advertio.net</b></a> · وب‌سایت</p>'
+        '<p>✈️ <a href="https://t.me/advertio_bot"><b>@advertio_bot</b></a> · ربات تلگرام</p>'
+        '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> <b>پشتیبانی</b></p>'
         "</blockquote>"
-        "<h3>📊 نمای کلی مسیر</h3>"
         "<table bordered>"
         "<tr>"
-        "<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>"
-        "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>"
+        '<th align="center">✈️ مجموع آگهی‌های فعال</th>'
+        '<th align="center">📣 آگهی‌های منتشرشده در Advertio</th>'
         "</tr>"
         "<tr>"
-        f"<td align=\"center\"><b>{active_count:,}</b></td>"
-        f"<td align=\"center\"><b>{published}</b></td>"
+        f'<td align="center"><b>{active_count:,}</b></td>'
+        f'<td align="center"><b>{published}</b></td>'
         "</tr>"
         "</table><hr/>"
     )
@@ -295,7 +292,7 @@ def format_destination_report(
     """Format one destination's report into Telegram Rich Message HTML strings.
 
     Each origin group is a separate message. Every message (including split
-    parts) repeats the introduction, route statistics and origin count.
+    parts) repeats the route heading, contact block and origin count.
     Empty destinations produce no message. The function performs no I/O.
     """
     if not isinstance(destination_report, dict):
@@ -379,7 +376,7 @@ def format_origin_group_report(
     today: date | datetime | None = None,
     max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> list[str]:
-    """Format one origin group as a Rich Message table while retaining destination-wide statistics.
+    """Format one origin group as a Rich Message table with its route heading.
 
     This lets the publisher isolate a malformed origin group without losing
     valid groups for the same destination.

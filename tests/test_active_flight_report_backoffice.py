@@ -416,6 +416,27 @@ async def test_manual_publish_action_passes_selected_destination_to_operations()
 
 
 @pytest.mark.asyncio
+async def test_manual_all_countries_action_targets_global_channel():
+    calls = []
+
+    class FakeOperations:
+        def start_active_flight_report_publish(self, destination=None, requested_by=None):
+            calls.append((destination, requested_by))
+
+    class Request(dict):
+        app = {"operations": FakeOperations()}
+
+        async def post(self):
+            return {"destination": "ALL"}
+
+    request = Request(session={"admin_id": 321})
+    with pytest.raises(web.HTTPSeeOther):
+        await backoffice_web.publish_active_flight_report_action(request)
+
+    assert calls == [("ALL", 321)]
+
+
+@pytest.mark.asyncio
 async def test_manual_publish_all_action_uses_enabled_destination_selection():
     calls = []
 

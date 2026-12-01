@@ -93,9 +93,13 @@ async def test_default_channels_send_native_rtl_rich_messages_with_a_table():
     assert rich["is_rtl"] is True
     assert rich["skip_entity_detection"] is False
     assert "<table bordered striped>" in rich["html"]
-    assert "<th>مسیر</th>" in rich["html"]
+    assert "<th>مبدأ</th>" in rich["html"]
+    assert "<th>مقصد</th>" in rich["html"]
     assert "<th align=\"center\">تاریخ پرواز</th>" in rich["html"]
-    assert "<td><b>1. Tehran ← Toronto</b></td>" in rich["html"]
+    assert "<th align=\"center\">زمان مانده</th>" in rich["html"]
+    assert "<td>Tehran</td><td>Toronto</td>" in rich["html"]
+    assert "<th>جزئیات</th>" not in rich["html"]
+    assert "<blockquote>" in rich["html"]
     assert "مجموع آگهی‌های فعال: <b>1</b>" in rich["html"]
     assert result["destinations"]["CA"]["status"] == "sent"
     assert result["destinations"]["DE"]["reason"] == "no_active_advertisements"

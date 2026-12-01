@@ -223,59 +223,78 @@ class SchedulerService:
             return processing_stats, classification_stats, extraction_stats
 
     async def _publish_active_flight_reports(self):
-        """Publish the opt-in destination reports without affecting the crawl cycle."""
-        try:
-            from reports.active_flights import build_active_flight_reports
-            from reports.active_flights_publisher import publish_active_flight_reports
-            from reports.active_flights_settings import (
-                enabled_destination_channels,
-                get_settings,
-                record_publish_results,
-            )
+        """Publish opt-in destination reports without affecting the crawl cycle.
 
-            settings = get_settings()
-            if not settings["auto_enabled"]:
-                logger.info("Automatic active flight reports are disabled.")
-                return {"status": "disabled", "sent": 0, "failed": 0}
+        The existing pipeline lock is shared with Back Office manual publishing,
+        so the two entry points cannot send the same report concurrently.
+        """
+        lock = getattr(self, "_pipeline_lock", None)
+        if lock is None:
+            # Keep lightweight SchedulerService test doubles compatible.
+            lock = asyncio.Lock()
+            self._pipeline_lock = lock
 
-            channels = enabled_destination_channels()
-            if not channels:
-                logger.info("No active flight report destinations are enabled.")
-                return {"status": "skipped", "sent": 0, "failed": 0}
-
-            report = await asyncio.to_thread(
-                build_active_flight_reports, tuple(channels)
-            )
-            result = await publish_active_flight_reports(
-                self.monitor, channels, report=report
-            )
-            record_publish_results(report, result)
-            logger.info("Automatic active flight reports published: %s", result)
-            return result
-        except Exception as exc:
-            logger.exception("Automatic active flight report publication failed")
+        async with lock:
+            channels = {}
             try:
-                from reports.active_flights_settings import record_publish_failure
-                record_publish_failure(
-                    channels if "channels" in locals() else (),
-                    f"{exc.__class__.__name__}: {exc}",
+                from reports.active_flights import build_active_flight_reports
+                from reports.active_flights_publisher import publish_active_flight_reports
+                from reports.active_flights_settings import (
+                    enabled_destination_channels,
+                    get_settings,
+                    record_publish_failure,
+                    record_publish_results,
                 )
-            except Exception:
-                logger.exception("Could not persist active flight report failure")
-            try:
-                await self.monitor.error(
-                    "ERROR",
-                    "services.scheduler_service",
-                    f"Automatic active flight report failed: {exc}",
+
+                settings = get_settings()
+                if not settings["auto_enabled"]:
+                    logger.info("Automatic active flight reports are disabled.")
+                    return {"status": "disabled", "sent": 0, "failed": 0}
+
+                channels = enabled_destination_channels()
+                if not channels:
+                    logger.info("No active flight report destinations are enabled.")
+                    return {"status": "skipped", "sent": 0, "failed": 0}
+
+                if not str(getattr(self.monitor, "token", "") or "").strip():
+                    raise RuntimeError("Telegram Bot token is not configured")
+
+                report = await asyncio.to_thread(
+                    build_active_flight_reports, tuple(channels)
                 )
-            except Exception:
-                logger.exception("Could not send active flight report error alert")
-            return {
-                "status": "failed",
-                "sent": 0,
-                "failed": 1,
-                "error": str(exc)[:500],
-            }
+                result = await publish_active_flight_reports(
+                    self.monitor, channels, report=report
+                )
+                record_publish_results(report, result)
+                logger.info("Automatic active flight reports published: %s", result)
+                return result
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.exception("Automatic active flight report publication failed")
+                if channels:
+                    try:
+                        from reports.active_flights_settings import record_publish_failure
+                        record_publish_failure(
+                            channels,
+                            f"{exc.__class__.__name__}: {exc}",
+                        )
+                    except Exception:
+                        logger.exception("Could not persist active flight report failure")
+                try:
+                    await self.monitor.error(
+                        "ERROR",
+                        "services.scheduler_service",
+                        f"Automatic active flight report failed: {exc}",
+                    )
+                except Exception:
+                    logger.exception("Could not send active flight report error alert")
+                return {
+                    "status": "failed",
+                    "sent": 0,
+                    "failed": 1,
+                    "error": str(exc)[:500],
+                }
 
     @staticmethod
     def _normalize_crawl_stats(result):

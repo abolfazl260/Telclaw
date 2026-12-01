@@ -9,6 +9,8 @@ from services.scheduler_service import SchedulerService
 
 
 class FakeMonitor:
+    token = "test-active-flight-bot-token"
+
     def __init__(self, events=None):
         self.events = events if events is not None else []
         self.errors = []
@@ -59,6 +61,7 @@ async def test_active_flight_auto_report_uses_enabled_destinations_and_records_r
     monkeypatch.setattr(active_flights, "build_active_flight_reports", lambda countries: (calls.append(("build", tuple(countries))) or report))
 
     async def publish(monitor, channels, *, report):
+        assert scheduler._pipeline_lock.locked()
         calls.append(("publish", dict(channels), monitor))
         return result
 
@@ -170,3 +173,48 @@ async def test_single_channel_stopped_crawl_does_not_publish_full_cycle_reports(
     assert "post-crawl-pipeline" not in events
     assert "transfer-live" not in events
     assert "active-flight-report" not in events
+
+
+@pytest.mark.asyncio
+async def test_active_flight_auto_report_holds_the_shared_pipeline_lock(monkeypatch):
+    scheduler = SchedulerService.__new__(SchedulerService)
+    scheduler.monitor = FakeMonitor()
+    scheduler._pipeline_lock = asyncio.Lock()
+    lock = scheduler._pipeline_lock
+    monkeypatch.setattr(active_flights_settings, "get_settings", lambda: {"auto_enabled": True})
+    monkeypatch.setattr(
+        active_flights_settings,
+        "enabled_destination_channels",
+        lambda: {"CA": "@canada_cargo"},
+    )
+    monkeypatch.setattr(
+        active_flights,
+        "build_active_flight_reports",
+        lambda countries: {
+            "destinations": {
+                "CA": {
+                    "destination_country": "CA",
+                    "active_count": 0,
+                    "advertio_published_count": 0,
+                    "origin_groups": [],
+                }
+            }
+        },
+    )
+
+    async def publish(_monitor, _channels, *, report):
+        assert lock.locked()
+        return {
+            "sent": 0,
+            "failed": 0,
+            "destinations": {
+                "CA": {"status": "skipped", "sent": 0, "failed": 0, "groups": []}
+            },
+        }
+
+    monkeypatch.setattr(active_flights_publisher, "publish_active_flight_reports", publish)
+    monkeypatch.setattr(active_flights_settings, "record_publish_results", lambda *_args: None)
+
+    await scheduler._publish_active_flight_reports()
+
+    assert not lock.locked()

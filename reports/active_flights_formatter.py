@@ -74,13 +74,11 @@ def _flight_date(value: object) -> date | None:
 
 
 def _date_labels(value: date) -> tuple[str, str]:
-    jalali_year, jalali_month, jalali_day = (
+    _, jalali_month, jalali_day = (
         int(part) for part in _jalali(value).split("/")
     )
-    jalali_label = (
-        f"{jalali_day} {PERSIAN_MONTHS[jalali_month - 1]} {jalali_year}"
-    )
-    gregorian_label = f"{value.day} {value.strftime('%B')} {value.year}"
+    jalali_label = f"{jalali_day} {PERSIAN_MONTHS[jalali_month - 1]}"
+    gregorian_label = f"{value.day} {value.strftime('%B')}"
     return jalali_label, gregorian_label
 
 
@@ -95,27 +93,10 @@ def _remaining_label(departure: date, today: date) -> str:
     return f"{days} روز باقی‌مانده"
 
 
-def _positive_number(value: object) -> float | None:
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        number = float(value)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    if not math.isfinite(number) or number <= 0:
-        return None
-    return number
-
-
-def _number_label(value: float) -> str:
-    return format(value, ".12g")
-
-
 def _ad_entry(index: int, advertisement: dict, today: date) -> tuple[str, date | None]:
-    """Render one advertisement as a single native Rich Message table row."""
+    """Render one advertisement as origin, destination, date and remaining-time cells."""
     origin_city = _text(advertisement.get("origin_city"), fallback="نامشخص")
     destination_city = _text(advertisement.get("destination_city"), fallback="نامشخص")
-    route = f"<b>{index}. {origin_city} ← {destination_city}</b>"
 
     departure = _flight_date(advertisement.get("departure_date"))
     if departure is None:
@@ -126,35 +107,12 @@ def _ad_entry(index: int, advertisement: dict, today: date) -> tuple[str, date |
         flight_date = f"{jalali} | {gregorian}"
         remaining = _remaining_label(departure, today)
 
-    details = []
-    weight = _positive_number(advertisement.get("weight"))
-    if weight is not None:
-        unit = _text(advertisement.get("weight_unit"))
-        suffix = f" {unit}" if unit else ""
-        details.append(f"ظرفیت: {_number_label(weight)}{suffix}")
-
-    quantity = _positive_number(advertisement.get("quantity"))
-    if quantity is not None:
-        details.append(f"تعداد: {_number_label(quantity)}")
-
-    volume = _positive_number(advertisement.get("volume"))
-    if volume is not None:
-        unit = _text(advertisement.get("volume_unit"), fallback="m³")
-        details.append(f"حجم: {_number_label(volume)} {unit}")
-
-    price = _positive_number(advertisement.get("price"))
-    if price is not None:
-        currency = _text(advertisement.get("currency"))
-        suffix = f" {currency}" if currency else ""
-        details.append(f"قیمت: {_number_label(price)}{suffix}")
-
-    details_text = " | ".join(details) if details else "—"
     return (
         "<tr>"
-        f"<td>{route}</td>"
+        f"<td>{origin_city}</td>"
+        f"<td>{destination_city}</td>"
         f"<td align=\"center\">{flight_date}</td>"
         f"<td align=\"center\">{remaining}</td>"
-        f"<td>{details_text}</td>"
         "</tr>"
     ), departure
 
@@ -197,10 +155,13 @@ def _destination_header(
         "<h1>✈️ گزارش آگهی‌های فعال پرواز</h1>"
         f"<h2><b>مسیر: {_country_label(origin)} به {_country_label(destination)}</b></h2>"
         f"<p>فهرست آگهی‌های فعال این مسیر شامل <b>{active_count:,} آگهی</b> ثبت‌شده در سامانه است.</p>"
+        "<blockquote>"
         "<p>برای اطلاعات بیشتر و ارتباط با آگهی‌دهنده، به وب‌سایت "
         '<a href="https://advertio.net">Advertio.net</a> یا ربات '
-        '<a href="https://t.me/advertio_bot">@advertio_bot</a> مراجعه کنید. '
-        'پشتیبانی: <a href="https://t.me/advertio_support">@advertio_support</a></p>'
+        '<a href="https://t.me/advertio_bot">@advertio_bot</a> مراجعه کنید.</p>'
+        "<p><b>پشتیبانی:</b> "
+        '<a href="https://t.me/advertio_support">@advertio_support</a></p>'
+        "</blockquote>"
         "<h3>📊 نمای کلی مسیر</h3>"
         "<ul>"
         f"<li>مجموع آگهی‌های فعال: <b>{active_count:,}</b></li>"
@@ -226,10 +187,10 @@ def _compose_message(
 ) -> str:
     table_header = (
         "<tr>"
-        "<th>مسیر</th>"
+        "<th>مبدأ</th>"
+        "<th>مقصد</th>"
         "<th align=\"center\">تاریخ پرواز</th>"
-        "<th align=\"center\">زمان باقی‌مانده</th>"
-        "<th>جزئیات</th>"
+        "<th align=\"center\">زمان مانده</th>"
         "</tr>"
     )
     table = (

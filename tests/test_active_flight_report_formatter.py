@@ -66,7 +66,16 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "<th>جزئیات</th>" not in message
     assert "ظرفیت: 30 kg" not in message
     assert "<blockquote>" in message
-    assert "<b>پشتیبانی:</b>" in message
+    assert "<h3>ℹ️ راه‌های ارتباط و پیگیری</h3>" in message
+    assert "برای مشاهده آگهی‌ها و ارتباط با آگهی‌دهنده:" in message
+    assert "🌐" in message and "وب‌سایت ↗" in message
+    assert "✈️" in message and "ربات تلگرام ↗" in message
+    assert "🎧" in message and "<b>پشتیبانی:</b>" in message
+    assert "<table bordered>" in message
+    assert "<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in message
+    assert "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>" in message
+    assert '<td align="center"><b>1</b></td><td align="center"><b>146</b></td>' in message
+    assert "<ul>" not in message
 
 
 @pytest.mark.parametrize(
@@ -261,7 +270,8 @@ def test_each_group_gets_a_separate_message_with_identical_destination_totals():
 
     messages = format_destination_report(report)
     assert len(messages) == 2
-    assert all("مجموع آگهی‌های فعال: <b>2</b>" in message for message in messages)
+    assert all("<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in message for message in messages)
+    assert all('<td align="center"><b>2</b></td>' in message for message in messages)
     assert "مبدأ: Iran 🇮🇷" in messages[0]
     assert "مبدأ: Turkey 🇹🇷" in messages[1]
     assert all("Advertio.net" in message and "@advertio_support" in message for message in messages)

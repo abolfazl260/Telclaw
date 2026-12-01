@@ -100,7 +100,15 @@ async def test_default_channels_send_native_rtl_rich_messages_with_a_table():
     assert "<td>1. Tehran</td><td>Toronto</td>" in rich["html"]
     assert "<th>جزئیات</th>" not in rich["html"]
     assert "<blockquote>" in rich["html"]
-    assert "مجموع آگهی‌های فعال: <b>1</b>" in rich["html"]
+    assert "<h3>ℹ️ راه‌های ارتباط و پیگیری</h3>" in rich["html"]
+    assert "وب‌سایت ↗" in rich["html"]
+    assert "ربات تلگرام ↗" in rich["html"]
+    assert "🎧 <b>پشتیبانی:</b>" in rich["html"]
+    assert "<table bordered>" in rich["html"]
+    assert "<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in rich["html"]
+    assert "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>" in rich["html"]
+    assert '<td align="center"><b>1</b></td><td align="center"><b>146</b></td>' in rich["html"]
+    assert "<ul>" not in rich["html"]
     assert result["destinations"]["CA"]["status"] == "sent"
     assert result["destinations"]["DE"]["reason"] == "no_active_advertisements"
 

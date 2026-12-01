@@ -156,17 +156,24 @@ def _destination_header(
         f"<h2><b>مسیر: {_country_label(origin)} به {_country_label(destination)}</b></h2>"
         f"<p>فهرست آگهی‌های فعال این مسیر شامل <b>{active_count:,} آگهی</b> ثبت‌شده در سامانه است.</p>"
         "<blockquote>"
-        "<p>برای اطلاعات بیشتر و ارتباط با آگهی‌دهنده، به وب‌سایت "
-        '<a href="https://advertio.net">Advertio.net</a> یا ربات '
-        '<a href="https://t.me/advertio_bot">@advertio_bot</a> مراجعه کنید.</p>'
-        "<p><b>پشتیبانی:</b> "
+        "<h3>ℹ️ راه‌های ارتباط و پیگیری</h3>"
+        "<p>برای مشاهده آگهی‌ها و ارتباط با آگهی‌دهنده:</p>"
+        "<p>🌐 <b><a href=\"https://advertio.net\">Advertio.net</a></b> · وب‌سایت ↗</p>"
+        "<p>✈️ <b><a href=\"https://t.me/advertio_bot\">@advertio_bot</a></b> · ربات تلگرام ↗</p>"
+        "<p>🎧 <b>پشتیبانی:</b> "
         '<a href="https://t.me/advertio_support">@advertio_support</a></p>'
         "</blockquote>"
         "<h3>📊 نمای کلی مسیر</h3>"
-        "<ul>"
-        f"<li>مجموع آگهی‌های فعال: <b>{active_count:,}</b></li>"
-        f"<li>آگهی‌های منتشرشده در Advertio: <b>{published}</b></li>"
-        "</ul><hr/>"
+        "<table bordered>"
+        "<tr>"
+        "<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>"
+        "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>"
+        "</tr>"
+        "<tr>"
+        f"<td align=\"center\"><b>{active_count:,}</b></td>"
+        f"<td align=\"center\"><b>{published}</b></td>"
+        "</tr>"
+        "</table><hr/>"
     )
 
 

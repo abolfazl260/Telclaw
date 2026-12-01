@@ -1,0 +1,191 @@
+"""Tests for active-flight Telegram report publishing."""
+from datetime import date
+
+import pytest
+
+from reports import active_flights_publisher as publisher
+
+
+class FakeMonitor:
+    token = "test-bot-token"
+
+    def __init__(self, fail_once=None):
+        self.calls = []
+        self.fail_once = fail_once
+        self.failed = False
+
+    async def _api(self, method, payload):
+        self.calls.append((method, payload))
+        if self.fail_once and not self.failed and self.fail_once(payload):
+            self.failed = True
+            raise RuntimeError(f"simulated failure {self.token}")
+        return {"ok": True, "result": {"message_id": len(self.calls)}}
+
+
+def _ad(message_id, origin_city):
+    return {
+        "message_row_id": message_id,
+        "origin_city": origin_city,
+        "destination_city": "Toronto",
+        "departure_date": "2026-12-06",
+        "weight": 20,
+        "weight_unit": "kg",
+    }
+
+
+def _group(origin, *ads):
+    return {
+        "origin_country": origin,
+        "count": len(ads),
+        "advertisements": list(ads),
+    }
+
+
+def _destination(country, groups, *, active_count=None, published=146):
+    count = sum(group["count"] for group in groups) if active_count is None else active_count
+    return {
+        "destination_country": country,
+        "active_count": count,
+        "advertio_published_count": published,
+        "origin_groups": groups,
+    }
+
+
+def _report():
+    canada_groups = [
+        _group("IR", _ad(1, "Tehran")),
+        _group("TR", _ad(2, "Istanbul")),
+    ]
+    germany_groups = [_group("IR", _ad(3, "Shiraz"))]
+    return {
+        "destinations": {
+            "CA": _destination("CA", canada_groups),
+            "DE": _destination("DE", germany_groups, published=28),
+            "RU": _destination("RU", []),
+        }
+    }
+
+
+@pytest.mark.asyncio
+async def test_default_channels_use_existing_bot_api_and_send_html_without_keyboard():
+    monitor = FakeMonitor()
+    result = await publisher.publish_active_flight_reports(
+        monitor,
+        report={
+            "destinations": {
+                "CA": _destination("CA", [_group("IR", _ad(1, "Tehran"))]),
+                "DE": _destination("DE", []),
+                "RU": _destination("RU", []),
+            }
+        },
+        today=date(2026, 12, 1),
+    )
+
+    assert result["sent"] == 1
+    assert result["failed"] == 0
+    assert [payload["chat_id"] for _, payload in monitor.calls] == [
+        "@canada_cargo"
+    ]
+    method, payload = monitor.calls[0]
+    assert method == "sendMessage"
+    assert payload["parse_mode"] == "HTML"
+    assert payload["disable_web_page_preview"] is True
+    assert "reply_markup" not in payload
+    assert "مجموع آگهی‌های فعال: <b>1</b>" in payload["text"]
+    assert result["destinations"]["CA"]["status"] == "sent"
+    assert result["destinations"]["DE"]["reason"] == "no_active_advertisements"
+
+
+@pytest.mark.asyncio
+async def test_failure_in_one_origin_group_does_not_block_other_groups_or_destinations():
+    monitor = FakeMonitor(
+        fail_once=lambda payload: (
+            payload["chat_id"] == "@canada_cargo"
+            and "مبدأ: Iran" in payload["text"]
+        )
+    )
+
+    result = await publisher.publish_active_flight_reports(
+        monitor, report=_report(), today=date(2026, 12, 1)
+    )
+
+    assert result["sent"] == 2
+    assert result["failed"] == 1
+    assert [payload["chat_id"] for _, payload in monitor.calls] == [
+        "@canada_cargo",
+        "@canada_cargo",
+        "@German_Advertio_transfer",
+    ]
+    assert result["destinations"]["CA"]["status"] == "partial"
+    assert result["destinations"]["CA"]["groups"][0]["failed"] == 1
+    assert result["destinations"]["CA"]["groups"][1]["sent"] == 1
+    assert result["destinations"]["DE"]["status"] == "sent"
+    assert "test-bot-token" not in str(result)
+
+
+@pytest.mark.asyncio
+async def test_formatting_error_is_isolated_to_its_origin_group():
+    report = _report()
+    report["destinations"]["CA"]["origin_groups"][0]["count"] = 2
+    monitor = FakeMonitor()
+
+    result = await publisher.publish_active_flight_reports(
+        monitor, report=report, today=date(2026, 12, 1)
+    )
+
+    assert result["sent"] == 2
+    assert result["failed"] == 1
+    assert [payload["chat_id"] for _, payload in monitor.calls] == [
+        "@canada_cargo",
+        "@German_Advertio_transfer",
+    ]
+    assert result["destinations"]["CA"]["groups"][0]["failed"] == 1
+    assert result["destinations"]["CA"]["groups"][1]["sent"] == 1
+    assert result["destinations"]["DE"]["status"] == "sent"
+
+
+@pytest.mark.asyncio
+async def test_custom_channels_are_normalized_and_only_requested_destinations_are_built(monkeypatch):
+    built_for = []
+
+    def fake_builder(destinations):
+        built_for.append(tuple(destinations))
+        return {
+            "destinations": {
+                "CA": _destination(
+                    "CA", [_group("IR", _ad(1, "Tehran"))]
+                )
+            }
+        }
+
+    monkeypatch.setattr(publisher, "build_active_flight_reports", fake_builder)
+    monitor = FakeMonitor()
+
+    result = await publisher.publish_active_flight_reports(
+        monitor,
+        {" ca ": "@replacement_channel"},
+        today=date(2026, 12, 1),
+    )
+
+    assert built_for == [("CA",)]
+    assert result["sent"] == 1
+    assert monitor.calls[0][1]["chat_id"] == "@replacement_channel"
+
+
+@pytest.mark.asyncio
+async def test_empty_channel_mapping_does_not_build_or_send(monkeypatch):
+    def unexpected_builder(_destinations):
+        raise AssertionError("report builder should not run without destinations")
+
+    monkeypatch.setattr(publisher, "build_active_flight_reports", unexpected_builder)
+    monitor = FakeMonitor()
+
+    result = await publisher.publish_active_flight_reports(monitor, {})
+
+    assert result == {"sent": 0, "failed": 0, "destinations": {}}
+    assert monitor.calls == []
+
+
+def test_invalid_destination_country_is_rejected():
+    with pytest.raises(ValueError, match="Invalid destination country code"):
+        publisher._normalize_destination_channels({"Canada": "@canada_cargo"})

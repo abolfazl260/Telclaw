@@ -2868,6 +2868,7 @@ def create_app(console_ui=None, message_manager=None):
     initialize_auth()
     backoffice_data.initialize()
     backoffice_settings.initialize()
+    active_flights_settings.initialize()
     data_normalizer.initialize()
     app = web.Application(middlewares=[_security], client_max_size=2 * 1024 * 1024)
     app["operations"] = BackofficeOperations(console_ui=console_ui)

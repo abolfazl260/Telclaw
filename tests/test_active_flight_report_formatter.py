@@ -62,7 +62,7 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "<th>مقصد</th>" in message
     assert "<th align=\"center\">تاریخ پرواز</th>" in message
     assert "<th align=\"center\">زمان مانده</th>" in message
-    assert "<td>Tehran</td><td>Toronto</td>" in message
+    assert "<td>1. Tehran</td><td>Toronto</td>" in message
     assert "<th>جزئیات</th>" not in message
     assert "ظرفیت: 30 kg" not in message
     assert "<blockquote>" in message

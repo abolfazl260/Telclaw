@@ -118,6 +118,7 @@ async def test_failure_in_one_origin_group_does_not_block_other_groups_or_destin
     ]
     assert result["destinations"]["CA"]["status"] == "partial"
     assert result["destinations"]["CA"]["groups"][0]["failed"] == 1
+    assert "simulated failure" in result["destinations"]["CA"]["groups"][0]["error"]
     assert result["destinations"]["CA"]["groups"][1]["sent"] == 1
     assert result["destinations"]["DE"]["status"] == "sent"
     assert "test-bot-token" not in str(result)

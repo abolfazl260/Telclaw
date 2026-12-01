@@ -16,7 +16,7 @@ from monitoring.transfer_live import TEHRAN_TZ, active_transferlive_cohort
 from storage import database
 
 
-DEFAULT_DESTINATIONS = ("CA", "DE", "RU")
+DEFAULT_DESTINATIONS = ("CA", "DE", "RU", "IT")
 
 _ADVERTISEMENT_FIELDS = (
     "sender_username",

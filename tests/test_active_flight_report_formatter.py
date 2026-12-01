@@ -159,7 +159,8 @@ def test_dynamic_html_is_escaped_and_no_ad_links_are_added():
     assert 'href="https://advertio.net"' in message
     assert 'href="https://t.me/advertio_bot"' in message
     assert 'href="https://t.me/advertio_support"' in message
-    assert "kg &amp; &lt;unit&gt;" in message
+    # Per-advertisement cargo details are intentionally omitted from the table.
+    assert "kg &amp; &lt;unit&gt;" not in message
     assert 'href="https://advertio.net"' in message
     assert "t.me/flight-report-test" not in message
     assert "message_row_id" not in message

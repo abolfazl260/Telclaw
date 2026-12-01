@@ -67,7 +67,7 @@ def _report():
 
 
 @pytest.mark.asyncio
-async def test_default_channels_use_existing_bot_api_and_send_html_without_keyboard():
+async def test_default_channels_send_native_rtl_rich_messages_with_a_table():
     monitor = FakeMonitor()
     result = await publisher.publish_active_flight_reports(
         monitor,
@@ -87,11 +87,16 @@ async def test_default_channels_use_existing_bot_api_and_send_html_without_keybo
         "@canada_cargo"
     ]
     method, payload = monitor.calls[0]
-    assert method == "sendMessage"
-    assert payload["parse_mode"] == "HTML"
-    assert payload["disable_web_page_preview"] is True
-    assert "reply_markup" not in payload
-    assert "مجموع آگهی‌های فعال: <b>1</b>" in payload["text"]
+    assert method == "sendRichMessage"
+    assert set(payload) == {"chat_id", "rich_message"}
+    rich = payload["rich_message"]
+    assert rich["is_rtl"] is True
+    assert rich["skip_entity_detection"] is False
+    assert "<table bordered striped>" in rich["html"]
+    assert "<th>مسیر</th>" in rich["html"]
+    assert "<th align=\"center\">تاریخ پرواز</th>" in rich["html"]
+    assert "<td><b>1. Tehran ← Toronto</b></td>" in rich["html"]
+    assert "مجموع آگهی‌های فعال: <b>1</b>" in rich["html"]
     assert result["destinations"]["CA"]["status"] == "sent"
     assert result["destinations"]["DE"]["reason"] == "no_active_advertisements"
 
@@ -101,7 +106,7 @@ async def test_failure_in_one_origin_group_does_not_block_other_groups_or_destin
     monitor = FakeMonitor(
         fail_once=lambda payload: (
             payload["chat_id"] == "@canada_cargo"
-            and "مبدأ: Iran" in payload["text"]
+            and "مبدأ: Iran" in payload["rich_message"]["html"]
         )
     )
 

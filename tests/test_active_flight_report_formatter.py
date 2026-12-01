@@ -58,6 +58,10 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "Canada 🇨🇦" in message
     assert "Iran 🇮🇷" in message
     assert "<b>مسیر: Iran 🇮🇷 به Canada 🇨🇦</b>" in message
+    assert "<table bordered striped>" in message
+    assert "<th>مسیر</th>" in message
+    assert "<th align=\"center\">تاریخ پرواز</th>" in message
+    assert "<td><b>1. Tehran ← Toronto</b></td>" in message
 
 
 @pytest.mark.parametrize(

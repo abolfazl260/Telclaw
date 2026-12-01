@@ -118,8 +118,8 @@ async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
     expected_sent,
     expected_failed,
 ):
-    # Use real DB-backed cohort selection, HTML formatting, Bot API payload
-    # construction and per-destination state persistence. No network is used.
+    # Use real DB-backed cohort selection, Rich Message formatting, Bot API
+    # payload construction and per-destination state persistence. No network is used.
     _insert_active_flight(1, destination="CA")
     _insert_active_flight(2, destination="DE")
     _insert_active_flight(3, destination="RU")
@@ -135,10 +135,21 @@ async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
     assert result["sent"] == expected_sent
     assert result["failed"] == expected_failed
     assert len(bot.calls) == 3
-    assert all(method == "sendMessage" for method, _ in bot.calls)
-    assert all(payload["parse_mode"] == "HTML" for _, payload in bot.calls)
-    assert all(payload["disable_web_page_preview"] is True for _, payload in bot.calls)
-    assert all("reply_markup" not in payload for _, payload in bot.calls)
+    assert all(method == "sendRichMessage" for method, _ in bot.calls)
+    assert all(set(payload) == {"chat_id", "rich_message"} for _, payload in bot.calls)
+    assert all(payload["rich_message"]["is_rtl"] is True for _, payload in bot.calls)
+    assert all(
+        payload["rich_message"]["skip_entity_detection"] is False
+        for _, payload in bot.calls
+    )
+    assert all(
+        "<table bordered striped>" in payload["rich_message"]["html"]
+        for _, payload in bot.calls
+    )
+    assert all(
+        "<th>مسیر</th>" in payload["rich_message"]["html"]
+        for _, payload in bot.calls
+    )
 
     destinations = result["destinations"]
     assert destinations["CA"]["sent"] == 1
@@ -148,7 +159,10 @@ async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
     assert destinations["DE"]["failed"] == (1 if fail_channel else 0)
     assert destinations["DE"]["status"] == ("failed" if fail_channel else "sent")
 
-    by_channel = {payload["chat_id"]: payload["text"] for _, payload in bot.calls}
+    by_channel = {
+        payload["chat_id"]: payload["rich_message"]["html"]
+        for _, payload in bot.calls
+    }
     assert "Canada" in by_channel["@canada_cargo"]
     assert "Germany" in by_channel["@German_Advertio_transfer"]
     assert "Russia" in by_channel["@cargo_advertio_ru"]

@@ -1,4 +1,4 @@
-"""Pure HTML formatter for destination-specific active flight reports."""
+"""Pure Rich Message HTML formatter for destination-specific active flight reports."""
 from __future__ import annotations
 
 import html
@@ -14,7 +14,8 @@ from monitoring.transfer_live import (
 )
 
 
-MAX_TELEGRAM_MESSAGE_LENGTH = 4096
+MAX_RICH_MESSAGE_LENGTH = 30000
+MAX_RICH_MESSAGE_ROWS = 100  # Conservative: table cells count toward Rich Message block limits.
 PERSIAN_MONTHS = (
     "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
     "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
@@ -111,38 +112,51 @@ def _number_label(value: float) -> str:
 
 
 def _ad_entry(index: int, advertisement: dict, today: date) -> tuple[str, date | None]:
+    """Render one advertisement as a single native Rich Message table row."""
     origin_city = _text(advertisement.get("origin_city"), fallback="نامشخص")
     destination_city = _text(advertisement.get("destination_city"), fallback="نامشخص")
-    lines = [f"<b>{index}. {origin_city} ← {destination_city}</b>"]
+    route = f"<b>{index}. {origin_city} ← {destination_city}</b>"
 
     departure = _flight_date(advertisement.get("departure_date"))
-    if departure is not None:
+    if departure is None:
+        flight_date = "—"
+        remaining = "—"
+    else:
         jalali, gregorian = _date_labels(departure)
-        lines.append(f"📅 {jalali} | {gregorian}")
-        lines.append(f"⏳ {_remaining_label(departure, today)}")
+        flight_date = f"{jalali} | {gregorian}"
+        remaining = _remaining_label(departure, today)
 
+    details = []
     weight = _positive_number(advertisement.get("weight"))
     if weight is not None:
         unit = _text(advertisement.get("weight_unit"))
         suffix = f" {unit}" if unit else ""
-        lines.append(f"📦 ظرفیت: {_number_label(weight)}{suffix}")
+        details.append(f"ظرفیت: {_number_label(weight)}{suffix}")
 
     quantity = _positive_number(advertisement.get("quantity"))
     if quantity is not None:
-        lines.append(f"🔢 تعداد: {_number_label(quantity)}")
+        details.append(f"تعداد: {_number_label(quantity)}")
 
     volume = _positive_number(advertisement.get("volume"))
     if volume is not None:
         unit = _text(advertisement.get("volume_unit"), fallback="m³")
-        lines.append(f"📏 حجم: {_number_label(volume)} {unit}")
+        details.append(f"حجم: {_number_label(volume)} {unit}")
 
     price = _positive_number(advertisement.get("price"))
     if price is not None:
         currency = _text(advertisement.get("currency"))
         suffix = f" {currency}" if currency else ""
-        lines.append(f"💰 قیمت: {_number_label(price)}{suffix}")
+        details.append(f"قیمت: {_number_label(price)}{suffix}")
 
-    return "\n".join(lines), departure
+    details_text = " | ".join(details) if details else "—"
+    return (
+        "<tr>"
+        f"<td>{route}</td>"
+        f"<td align=\"center\">{flight_date}</td>"
+        f"<td align=\"center\">{remaining}</td>"
+        f"<td>{details_text}</td>"
+        "</tr>"
+    ), departure
 
 
 def _sort_advertisements(advertisements: Iterable[dict]) -> list[dict]:
@@ -162,9 +176,9 @@ def _sort_advertisements(advertisements: Iterable[dict]) -> list[dict]:
 
 
 def _message_length(value: str) -> int:
-    # Counting the HTML source as UTF-16 units is deliberately conservative:
-    # markup and escaped entities consume budget here even though Telegram
-    # applies its 4096-character limit after parsing HTML.
+    # Count the complete HTML source conservatively. Telegram Rich Messages
+    # allow 32,768 characters and 500 blocks; this formatter keeps a 30,000
+    # UTF-16-unit ceiling and a separate table-row ceiling below those limits.
     return len(value.encode("utf-16-le")) // 2
 
 
@@ -179,34 +193,30 @@ def _destination_header(
         if published_count is None
         else f"{published_count:,}"
     )
-    return "\n".join((
-        "✈️ <b>گزارش آگهی‌های فعال پرواز</b>",
-        f"<b>مسیر: {_country_label(origin)} به {_country_label(destination)}</b>",
-        (
-            f"فهرست آگهی‌های فعال این مسیر شامل <b>{active_count:,} آگهی</b> "
-            "ثبت‌شده در سامانه است."
-        ),
-        (
-            "برای اطلاعات بیشتر و ارتباط با آگهی‌دهنده، به وب‌سایت "
-            '<a href="https://advertio.net">Advertio.net</a> یا ربات '
-            '<a href="https://t.me/advertio_bot">@advertio_bot</a> مراجعه کنید. '
-            'پشتیبانی: <a href="https://t.me/advertio_support">@advertio_support</a>'
-        ),
-        "📊 <b>نمای کلی مسیر</b>",
-        f"• مجموع آگهی‌های فعال: <b>{active_count:,}</b>",
-        f"• آگهی‌های منتشرشده در Advertio: <b>{published}</b>",
-        "━━━━━━━━━━━━━━",
-    ))
+    return (
+        "<h1>✈️ گزارش آگهی‌های فعال پرواز</h1>"
+        f"<h2><b>مسیر: {_country_label(origin)} به {_country_label(destination)}</b></h2>"
+        f"<p>فهرست آگهی‌های فعال این مسیر شامل <b>{active_count:,} آگهی</b> ثبت‌شده در سامانه است.</p>"
+        "<p>برای اطلاعات بیشتر و ارتباط با آگهی‌دهنده، به وب‌سایت "
+        '<a href="https://advertio.net">Advertio.net</a> یا ربات '
+        '<a href="https://t.me/advertio_bot">@advertio_bot</a> مراجعه کنید. '
+        'پشتیبانی: <a href="https://t.me/advertio_support">@advertio_support</a></p>'
+        "<h3>📊 نمای کلی مسیر</h3>"
+        "<ul>"
+        f"<li>مجموع آگهی‌های فعال: <b>{active_count:,}</b></li>"
+        f"<li>آگهی‌های منتشرشده در Advertio: <b>{published}</b></li>"
+        "</ul><hr/>"
+    )
 
 
 def _origin_header(origin: str, count: int, part_label: str | None = None) -> str:
     label = f"📍 <b>مبدأ: {_country_label(origin)}</b>"
     if part_label:
         label += f" | {html.escape(part_label)}"
-    return "\n".join((
-        label,
-        f"تعداد آگهی از این مبدأ: <b>{count:,}</b>",
-    ))
+    return (
+        f"<h3>{label}</h3>"
+        f"<p>تعداد آگهی از این مبدأ: <b>{count:,}</b></p>"
+    )
 
 
 def _compose_message(
@@ -214,7 +224,22 @@ def _compose_message(
     origin_header: str,
     entries: list[str],
 ) -> str:
-    return "\n\n".join((destination_header, origin_header, "\n\n".join(entries)))
+    table_header = (
+        "<tr>"
+        "<th>مسیر</th>"
+        "<th align=\"center\">تاریخ پرواز</th>"
+        "<th align=\"center\">زمان باقی‌مانده</th>"
+        "<th>جزئیات</th>"
+        "</tr>"
+    )
+    table = (
+        "<table bordered striped>"
+        "<caption>فهرست آگهی‌های فعال</caption>"
+        + table_header
+        + "".join(entries)
+        + "</table>"
+    )
+    return destination_header + origin_header + table
 
 
 def _split_origin_group(
@@ -244,17 +269,26 @@ def _split_origin_group(
     for entry in entries:
         proposed = current + [entry]
         candidate = _compose_message(destination_header, reserved_header, proposed)
-        if current and _message_length(candidate) > max_length:
+        if current and (
+            _message_length(candidate) > max_length
+            or len(proposed) > MAX_RICH_MESSAGE_ROWS
+        ):
             chunks.append(current)
             current = [entry]
             single = _compose_message(destination_header, reserved_header, current)
-            if _message_length(single) > max_length:
+            if (
+                _message_length(single) > max_length
+                or len(current) > MAX_RICH_MESSAGE_ROWS
+            ):
                 raise ActiveFlightReportFormatError(
                     "A single advertisement exceeds the Telegram message limit"
                 )
         else:
             current = proposed
-            if len(current) == 1 and _message_length(candidate) > max_length:
+            if len(current) == 1 and (
+                _message_length(candidate) > max_length
+                or len(current) > MAX_RICH_MESSAGE_ROWS
+            ):
                 raise ActiveFlightReportFormatError(
                     "A single advertisement exceeds the Telegram message limit"
                 )
@@ -273,7 +307,10 @@ def _split_origin_group(
             _origin_header(origin, count, part_label),
             chunk,
         )
-        if _message_length(message) > max_length:
+        if (
+            _message_length(message) > max_length
+            or len(chunk) > MAX_RICH_MESSAGE_ROWS
+        ):
             raise ActiveFlightReportFormatError(
                 "Formatted message exceeds the configured Telegram limit"
             )
@@ -285,9 +322,9 @@ def format_destination_report(
     destination_report: dict,
     *,
     today: date | datetime | None = None,
-    max_length: int = MAX_TELEGRAM_MESSAGE_LENGTH,
+    max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> list[str]:
-    """Format one destination's report into sendMessage-ready HTML strings.
+    """Format one destination's report into Telegram Rich Message HTML strings.
 
     Each origin group is a separate message. Every message (including split
     parts) repeats the introduction, route statistics and origin count.
@@ -297,9 +334,9 @@ def format_destination_report(
         raise TypeError("destination_report must be a dictionary")
     if isinstance(max_length, bool) or not isinstance(max_length, int):
         raise TypeError("max_length must be an integer")
-    if not 1 <= max_length <= MAX_TELEGRAM_MESSAGE_LENGTH:
+    if not 1 <= max_length <= MAX_RICH_MESSAGE_LENGTH:
         raise ValueError(
-            f"max_length must be between 1 and {MAX_TELEGRAM_MESSAGE_LENGTH}"
+            f"max_length must be between 1 and {MAX_RICH_MESSAGE_LENGTH}"
         )
 
     destination = _country_code(
@@ -372,9 +409,9 @@ def format_origin_group_report(
     origin_group: dict,
     *,
     today: date | datetime | None = None,
-    max_length: int = MAX_TELEGRAM_MESSAGE_LENGTH,
+    max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> list[str]:
-    """Format one origin group while retaining destination-wide statistics.
+    """Format one origin group as a Rich Message table while retaining destination-wide statistics.
 
     This lets the publisher isolate a malformed origin group without losing
     valid groups for the same destination.
@@ -383,9 +420,9 @@ def format_origin_group_report(
         raise TypeError("destination_report must be a dictionary")
     if isinstance(max_length, bool) or not isinstance(max_length, int):
         raise TypeError("max_length must be an integer")
-    if not 1 <= max_length <= MAX_TELEGRAM_MESSAGE_LENGTH:
+    if not 1 <= max_length <= MAX_RICH_MESSAGE_LENGTH:
         raise ValueError(
-            f"max_length must be between 1 and {MAX_TELEGRAM_MESSAGE_LENGTH}"
+            f"max_length must be between 1 and {MAX_RICH_MESSAGE_LENGTH}"
         )
 
     destination = _country_code(
@@ -443,7 +480,7 @@ def format_active_flight_reports(
     report: dict,
     *,
     today: date | datetime | None = None,
-    max_length: int = MAX_TELEGRAM_MESSAGE_LENGTH,
+    max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> dict[str, list[str]]:
     """Format every destination in a report-builder result; empty groups vanish."""
     if not isinstance(report, dict) or not isinstance(report.get("destinations"), dict):

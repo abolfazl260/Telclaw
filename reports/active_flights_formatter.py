@@ -1,4 +1,4 @@
-"""Pure HTML formatter for destination-specific active flight reports."""
+"""Pure Rich Message HTML formatter for destination-specific active flight reports."""
 from __future__ import annotations
 
 import html
@@ -15,7 +15,7 @@ from monitoring.transfer_live import (
 
 
 MAX_RICH_MESSAGE_LENGTH = 30000
-MAX_RICH_MESSAGE_ROWS = 450
+MAX_RICH_MESSAGE_ROWS = 100  # Conservative: table cells count toward Rich Message block limits.
 PERSIAN_MONTHS = (
     "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
     "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
@@ -322,9 +322,9 @@ def format_destination_report(
     destination_report: dict,
     *,
     today: date | datetime | None = None,
-    max_length: int = MAX_TELEGRAM_MESSAGE_LENGTH,
+    max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> list[str]:
-    """Format one destination's report into sendMessage-ready HTML strings.
+    """Format one destination's report into Telegram Rich Message HTML strings.
 
     Each origin group is a separate message. Every message (including split
     parts) repeats the introduction, route statistics and origin count.
@@ -409,9 +409,9 @@ def format_origin_group_report(
     origin_group: dict,
     *,
     today: date | datetime | None = None,
-    max_length: int = MAX_TELEGRAM_MESSAGE_LENGTH,
+    max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> list[str]:
-    """Format one origin group while retaining destination-wide statistics.
+    """Format one origin group as a Rich Message table while retaining destination-wide statistics.
 
     This lets the publisher isolate a malformed origin group without losing
     valid groups for the same destination.
@@ -480,7 +480,7 @@ def format_active_flight_reports(
     report: dict,
     *,
     today: date | datetime | None = None,
-    max_length: int = MAX_TELEGRAM_MESSAGE_LENGTH,
+    max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> dict[str, list[str]]:
     """Format every destination in a report-builder result; empty groups vanish."""
     if not isinstance(report, dict) or not isinstance(report.get("destinations"), dict):

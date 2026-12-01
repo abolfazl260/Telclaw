@@ -366,6 +366,79 @@ def format_destination_report(
     return messages
 
 
+
+def format_origin_group_report(
+    destination_report: dict,
+    origin_group: dict,
+    *,
+    today: date | datetime | None = None,
+    max_length: int = MAX_TELEGRAM_MESSAGE_LENGTH,
+) -> list[str]:
+    """Format one origin group while retaining destination-wide statistics.
+
+    This lets the publisher isolate a malformed origin group without losing
+    valid groups for the same destination.
+    """
+    if not isinstance(destination_report, dict):
+        raise TypeError("destination_report must be a dictionary")
+    if isinstance(max_length, bool) or not isinstance(max_length, int):
+        raise TypeError("max_length must be an integer")
+    if not 1 <= max_length <= MAX_TELEGRAM_MESSAGE_LENGTH:
+        raise ValueError(
+            f"max_length must be between 1 and {MAX_TELEGRAM_MESSAGE_LENGTH}"
+        )
+
+    destination = _country_code(
+        destination_report.get("destination_country"),
+        field="destination",
+    )
+    active_count = destination_report.get("active_count")
+    if isinstance(active_count, bool) or not isinstance(active_count, int) or active_count < 0:
+        raise ActiveFlightReportFormatError("active_count must be a non-negative integer")
+
+    published_count = destination_report.get("advertio_published_count")
+    if published_count is not None and (
+        isinstance(published_count, bool)
+        or not isinstance(published_count, int)
+        or published_count < 0
+    ):
+        raise ActiveFlightReportFormatError(
+            "advertio_published_count must be a non-negative integer or None"
+        )
+
+    groups = destination_report.get("origin_groups")
+    if not isinstance(groups, list) or not any(
+        candidate is origin_group or candidate == origin_group
+        for candidate in groups
+    ):
+        raise ActiveFlightReportFormatError(
+            "origin_group must belong to destination_report"
+        )
+    if not isinstance(origin_group, dict):
+        raise ActiveFlightReportFormatError("origin_group must be a dictionary")
+
+    origin = _country_code(origin_group.get("origin_country"), field="origin")
+    advertisements = origin_group.get("advertisements")
+    if not isinstance(advertisements, list):
+        raise ActiveFlightReportFormatError("Each origin group must have an ad list")
+    if any(not isinstance(advertisement, dict) for advertisement in advertisements):
+        raise ActiveFlightReportFormatError("Each advertisement must be a dictionary")
+    count = origin_group.get("count")
+    if isinstance(count, bool) or not isinstance(count, int) or count != len(advertisements):
+        raise ActiveFlightReportFormatError(
+            "Origin group count must match its advertisement list"
+        )
+    if not advertisements:
+        return []
+
+    current_day = _today(today)
+    header = _destination_header(
+        origin, destination, active_count, published_count
+    )
+    return _split_origin_group(
+        header, origin, _sort_advertisements(advertisements), current_day, max_length
+    )
+
 def format_active_flight_reports(
     report: dict,
     *,

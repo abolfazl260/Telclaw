@@ -90,6 +90,14 @@
       "country": "Canada",
       "description": "Invitation-only Telegram source. Not scheduled for crawling until resolved to a stable Telegram username or chat ID.",
       "invite_link": "https://t.me/+BlviDU3G7OPUZOpuFEEuKg"
+    },
+    {
+      "username": "Canadaworkers",
+      "enabled": true
+    },
+    {
+      "username": "jobiran639",
+      "enabled": true
     }
   ],
   "Canada_Immigrate": [
@@ -298,6 +306,30 @@
       "username": "luxarytorontohome",
       "country": "Canada",
       "description": "Luxury housing and real-estate listings in Toronto."
+    },
+    {
+      "username": "montrealhouses",
+      "enabled": true
+    },
+    {
+      "username": "ourukrainiansintoronto",
+      "enabled": true
+    },
+    {
+      "username": "whmfi",
+      "enabled": true
+    },
+    {
+      "username": "toronto_toronto",
+      "enabled": true
+    },
+    {
+      "username": "RealEstate_BC",
+      "enabled": true
+    },
+    {
+      "username": "Mg6H3q4878U2OTAx",
+      "enabled": true
     }
   ],
   "channelCanadaHouse": [
@@ -698,6 +730,14 @@
       "username": "flightau",
       "country": "Australia",
       "description": "Flight and passenger cargo coordination related to Australia."
+    },
+    {
+      "username": "KoolbarHHN",
+      "enabled": true
+    },
+    {
+      "username": "PakatEUROPE",
+      "enabled": true
     }
   ],
   "Canada_Language": [
@@ -774,6 +814,18 @@
       "username": "torontosaleshome",
       "country": "Canada",
       "description": "Local marketplace and sales listings in Toronto."
+    },
+    {
+      "username": "TORONTO_NEEDS",
+      "enabled": true
+    },
+    {
+      "username": "uccmb",
+      "enabled": true
+    },
+    {
+      "username": "ukrkanada",
+      "enabled": true
     }
   ],
   "Canada_Education": [
@@ -838,6 +890,22 @@
       "username": "badbadak_canada",
       "country": "Canada",
       "description": "Job posting and recruitment network in Canada."
+    },
+    {
+      "username": "Toronto_Ontario",
+      "enabled": true
+    },
+    {
+      "username": "TorontoIR",
+      "enabled": true
+    },
+    {
+      "username": "Ukraine2Canada",
+      "enabled": true
+    },
+    {
+      "username": "Iranian_Calgary",
+      "enabled": true
     }
   ],
   "Canada_Other": [

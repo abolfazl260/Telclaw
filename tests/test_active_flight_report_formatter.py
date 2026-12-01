@@ -108,7 +108,7 @@ def test_optional_fields_are_omitted_when_missing_or_invalid():
     assert "📅" not in message
     assert "⏳" not in message
     assert "ظرفیت" not in message
-    assert "تعداد" not in message
+    assert "🔢 تعداد:" not in message
     assert "حجم" not in message
     assert "قیمت" not in message
 

@@ -90,6 +90,20 @@
       "country": "Canada",
       "description": "Invitation-only Telegram source. Not scheduled for crawling until resolved to a stable Telegram username or chat ID.",
       "invite_link": "https://t.me/+BlviDU3G7OPUZOpuFEEuKg"
+    },
+    {
+      "name": "Canada Workers",
+      "username": "Canadaworkers",
+      "country": "Canada",
+      "description": "Employment and job-opportunity source for Canada.",
+      "enabled": true
+    },
+    {
+      "name": "Job Iran 639",
+      "username": "jobiran639",
+      "country": "Canada",
+      "description": "Job-opportunity source assigned to the Canada Job crawler section.",
+      "enabled": true
     }
   ],
   "Canada_Immigrate": [
@@ -298,6 +312,20 @@
       "username": "luxarytorontohome",
       "country": "Canada",
       "description": "Luxury housing and real-estate listings in Toronto."
+    },
+    {
+      "name": "Real Estate BC",
+      "username": "RealEstate_BC",
+      "country": "Canada",
+      "description": "Real-estate and rental source for British Columbia, Canada.",
+      "enabled": true
+    },
+    {
+      "name": "Mg6H3q4878U2OTAx",
+      "username": "Mg6H3q4878U2OTAx",
+      "country": "Canada",
+      "description": "User-requested source assigned to the Canada Rent crawler section.",
+      "enabled": true
     }
   ],
   "channelCanadaHouse": [
@@ -378,6 +406,41 @@
       "username": "jobcanadaaa",
       "country": "Canada",
       "description": "User-submitted Canada-related Telegram source."
+    },
+    {
+      "name": "Montreal Houses",
+      "username": "montrealhouses",
+      "country": "Canada",
+      "description": "Housing and house listings source for Montreal, Canada.",
+      "enabled": true
+    },
+    {
+      "name": "Our Ukrainians in Toronto",
+      "username": "ourukrainiansintoronto",
+      "country": "Canada",
+      "description": "User-requested source assigned to the Houses crawler section.",
+      "enabled": true
+    },
+    {
+      "name": "WHMFI",
+      "username": "whmfi",
+      "country": "Canada",
+      "description": "User-requested source assigned to the Houses crawler section.",
+      "enabled": true
+    },
+    {
+      "name": "Toronto Iranians",
+      "username": "Toronto_Iranians",
+      "country": "Canada",
+      "description": "User-requested source assigned to the Houses crawler section.",
+      "enabled": true
+    },
+    {
+      "name": "Toronto Toronto",
+      "username": "toronto_toronto",
+      "country": "Canada",
+      "description": "User-requested source assigned to the Houses crawler section.",
+      "enabled": true
     }
   ],
   "Canada_Flight": [
@@ -698,6 +761,20 @@
       "username": "flightau",
       "country": "Australia",
       "description": "Flight and passenger cargo coordination related to Australia."
+    },
+    {
+      "name": "Koolbar HHN",
+      "username": "KoolbarHHN",
+      "country": "Canada",
+      "description": "Passenger flight and cargo source assigned to the Canada Flight crawler section.",
+      "enabled": true
+    },
+    {
+      "name": "Pakat Europe",
+      "username": "PakatEUROPE",
+      "country": "Canada",
+      "description": "Passenger flight and cargo source assigned to the Canada Flight crawler section.",
+      "enabled": true
     }
   ],
   "Canada_Language": [
@@ -774,6 +851,34 @@
       "username": "torontosaleshome",
       "country": "Canada",
       "description": "Local marketplace and sales listings in Toronto."
+    },
+    {
+      "name": "Toronto Needs",
+      "username": "TORONTO_NEEDS",
+      "country": "Canada",
+      "description": "Marketplace and local-needs source for Toronto, Canada.",
+      "enabled": true
+    },
+    {
+      "name": "Vancouver Iranian",
+      "username": "VancouverIranian",
+      "country": "Canada",
+      "description": "User-requested source assigned to the Canada Marketplace crawler section.",
+      "enabled": true
+    },
+    {
+      "name": "UCCMB",
+      "username": "uccmb",
+      "country": "Canada",
+      "description": "User-requested source assigned to the Canada Marketplace crawler section.",
+      "enabled": true
+    },
+    {
+      "name": "UkrKanada",
+      "username": "ukrkanada",
+      "country": "Canada",
+      "description": "User-requested source assigned to the Canada Marketplace crawler section.",
+      "enabled": true
     }
   ],
   "Canada_Education": [
@@ -838,6 +943,34 @@
       "username": "badbadak_canada",
       "country": "Canada",
       "description": "Job posting and recruitment network in Canada."
+    },
+    {
+      "name": "Toronto Ontario",
+      "username": "Toronto_Ontario",
+      "country": "Canada",
+      "description": "Community source for Toronto and Ontario, Canada.",
+      "enabled": true
+    },
+    {
+      "name": "Toronto IR",
+      "username": "TorontoIR",
+      "country": "Canada",
+      "description": "Iranian community source in Toronto, Canada.",
+      "enabled": true
+    },
+    {
+      "name": "Ukraine 2 Canada",
+      "username": "Ukraine2Canada",
+      "country": "Canada",
+      "description": "Ukrainian community source related to Canada.",
+      "enabled": true
+    },
+    {
+      "name": "Iranian Calgary",
+      "username": "Iranian_Calgary",
+      "country": "Canada",
+      "description": "Iranian community source in Calgary, Canada.",
+      "enabled": true
     }
   ],
   "Canada_Other": [

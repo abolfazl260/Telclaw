@@ -220,6 +220,45 @@ def test_canada_job_private_invite_is_not_scheduled_for_crawling():
     )
     assert result == ["scheduled"]
     channels = scheduler.calls[0]
-    assert len(channels) == 14
+    assert len(channels) == 16
     assert all(not channel.startswith("https://t.me/+") for channel in channels)
     assert "VancouverIranian" in channels
+
+
+def test_issue_211_sources_are_registered_in_the_requested_crawler_sections():
+    """All requested public sources are active and unique in their assigned sections."""
+    from pathlib import Path
+    import json
+
+    file = Path(__file__).resolve().parents[1] / "channels.json"
+    categories = json.loads(file.read_text(encoding="utf-8"))
+    expected = {
+        "channelCanadaHouse": {
+            "montrealhouses", "ourukrainiansintoronto", "whmfi",
+            "toronto_iranians", "toronto_toronto",
+        },
+        "Canada_Flight": {"koolbarhhn", "canada_flights1", "pakateurope"},
+        "Canada_Rent": {"realestate_bc", "mg6h3q4878u2otax"},
+        "Canada_Marketplace": {
+            "toronto_needs", "vancouveriranian", "uccmb", "ukrkanada",
+        },
+        "Canada_Community": {
+            "toronto_ontario", "torontoir", "ukraine2canada", "iranian_calgary",
+        },
+        "Canada_Job": {"canadaworkers", "jobiran639"},
+    }
+
+    for category, requested in expected.items():
+        rows = categories[category]
+        usernames = [
+            str(row.get("username", "")).lstrip("@").casefold()
+            for row in rows if row.get("username")
+        ]
+        assert len(usernames) == len(set(usernames)), category
+        for username in requested:
+            assert usernames.count(username) == 1, (category, username)
+            row = next(
+                row for row in rows
+                if str(row.get("username", "")).lstrip("@").casefold() == username
+            )
+            assert row.get("enabled") is not False, (category, username)

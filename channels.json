@@ -102,6 +102,36 @@
       "username": "jobiran639",
       "country": "Canada",
       "description": "Job-opportunity information related to Canada."
+    },
+    {
+      "name": "Joblio Jobs",
+      "username": "JoblioJob",
+      "country": "Canada",
+      "description": "Job opportunities and employment postings shared through the Joblio channel in Canada."
+    },
+    {
+      "name": "Freelancer Business Canada",
+      "username": "FreelancerBusiness_Canada",
+      "country": "Canada",
+      "description": "Freelance, self-employment, and business opportunities related to Canada."
+    },
+    {
+      "name": "Calgary Jobs",
+      "username": "WorkCalgary",
+      "country": "Canada",
+      "description": "Job vacancies and employment opportunities in Calgary, Canada."
+    },
+    {
+      "name": "Montreal Jobs",
+      "username": "jobinMontreal",
+      "country": "Canada",
+      "description": "Job vacancies and employment opportunities in Montreal, Canada."
+    },
+    {
+      "name": "IT Jobs Canada",
+      "username": "it_jobscanada",
+      "country": "Canada",
+      "description": "IT and technology job opportunities in Canada."
     }
   ],
   "Canada_Immigrate": [

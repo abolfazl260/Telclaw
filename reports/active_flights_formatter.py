@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import html
-import math
 from datetime import date, datetime
 from typing import Iterable
 

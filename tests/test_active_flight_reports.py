@@ -140,6 +140,21 @@ def test_advertio_count_uses_sent_active_records_and_either_route_country(flight
     assert report["destinations"]["IT"]["advertio_published_count"] == 1
 
 
+def test_all_country_scope_discovers_destinations_not_in_fixed_channel_list(flight_report_db):
+    united_states = _add_flight(31, origin="IR", destination="US", sender_id=310)
+    japan = _add_flight(32, origin="CA", destination="JP", sender_id=320)
+    _record_advertio_publication(united_states, flight_report_db)
+
+    report = build_active_flight_reports("ALL")
+
+    assert set(report["destinations"]) == {"JP", "US"}
+    assert report["destinations"]["US"]["active_count"] == 1
+    assert report["destinations"]["JP"]["active_count"] == 1
+    assert report["all_countries"]["active_count"] == 2
+    assert report["all_countries"]["advertio_published_count"] == 1
+    assert report["all_countries"]["destination_count"] == 2
+
+
 def test_custom_destinations_are_normalized_and_validated(flight_report_db):
     _add_flight(21, origin="IR", destination="CA", sender_id=210)
     _add_flight(22, origin="IR", destination="IT", sender_id=220)

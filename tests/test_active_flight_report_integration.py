@@ -163,7 +163,9 @@ async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
         and "<p><b>ℹ️ راه‌های ارتباط و پیگیری</b></p>" in payload["rich_message"]["html"]
         and '<a href="https://t.me/advertio_support">@advertio_support</a> <b>پشتیبانی</b>' in payload["rich_message"]["html"]
         and "نمای کلی مسیر" not in payload["rich_message"]["html"]
-        and "<table bordered>" not in payload["rich_message"]["html"]
+        and "<table bordered>" in payload["rich_message"]["html"]
+        and "<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in payload["rich_message"]["html"]
+        and "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>" in payload["rich_message"]["html"]
         and "فهرست آگهی‌های فعال این مسیر شامل" not in payload["rich_message"]["html"]
         for _, payload in bot.calls
     )

@@ -8,14 +8,9 @@ from collections.abc import Mapping
 
 from reports.active_flights import build_active_flight_reports
 from reports.active_flights_formatter import format_origin_group_report
+from reports.active_flights_settings import DEFAULT_DESTINATION_CHANNELS
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_DESTINATION_CHANNELS = {
-    "CA": "@canada_cargo",
-    "DE": "@German_Advertio_transfer",
-    "RU": "@cargo_advertio_ru",
-}
 
 
 def _normalize_destination_channels(destination_channels):

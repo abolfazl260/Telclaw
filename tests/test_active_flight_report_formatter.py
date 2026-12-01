@@ -73,7 +73,10 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "<h3>ℹ️ راه‌های ارتباط و پیگیری</h3>" not in message
     assert "برای مشاهده آگهی‌ها و ارتباط با آگهی‌دهنده:" not in message
     assert "نمای کلی مسیر" not in message
-    assert "<table bordered>" not in message
+    assert "<table bordered>" in message
+    assert "<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in message
+    assert "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>" in message
+    assert '<td align="center"><b>1</b></td><td align="center"><b>146</b></td>' in message
     assert "فهرست آگهی‌های فعال این مسیر شامل" not in message
     assert "Advertio.net ↗" not in message
     assert "ربات تلگرام ↗" not in message
@@ -187,11 +190,11 @@ def test_ads_are_sorted_by_departure_date_before_formatting():
     assert message.index("1. Early trip") < message.index("2. Mid trip") < message.index("3. Late trip")
 
 
-def test_advertio_publication_count_is_not_included_in_message():
+def test_unknown_advertio_publication_count_is_shown_as_unavailable_in_table():
     report = _destination(ads=[_ad(1)], published=None)
     message = format_destination_report(report)[0]
-    assert "Advertio منتشرشده" not in message
-    assert "اطلاعات در دسترس نیست" not in message
+    assert "اطلاعات در دسترس نیست" in message
+    assert "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>" in message
 
 
 def test_empty_destinations_and_empty_origin_groups_generate_no_messages():
@@ -275,5 +278,6 @@ def test_each_group_gets_a_separate_message_with_identical_destination_totals():
     assert "مبدأ: Iran 🇮🇷" in messages[0]
     assert "مبدأ: Turkey 🇹🇷" in messages[1]
     assert all("نمای کلی مسیر" not in message for message in messages)
-    assert all("مجموع آگهی‌های فعال" not in message for message in messages)
+    assert all("<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in message for message in messages)
+    assert all('<td align="center"><b>2</b></td>' in message for message in messages)
     assert all("Advertio.net" in message and "@advertio_support" in message for message in messages)

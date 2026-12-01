@@ -376,6 +376,66 @@
       "username": "Mg6H3q4878U2OTAx",
       "country": "Canada",
       "description": "User-submitted source in the Canada housing and rental category."
+    },
+    {
+      "name": "Quebec Rentals",
+      "username": "quebecRentals",
+      "country": "Canada",
+      "description": "Rental listings and housing information for Quebec, Canada."
+    },
+    {
+      "name": "Rent in BC",
+      "username": "rentinbc",
+      "country": "Canada",
+      "description": "Rental listings and housing information in British Columbia, Canada."
+    },
+    {
+      "name": "Home in Montreal",
+      "username": "homeinmontreal",
+      "country": "Canada",
+      "description": "Housing and rental information for Montreal, Canada."
+    },
+    {
+      "name": "Hamkhoneh Vancouver",
+      "username": "Hamkhoneh_Vancouver",
+      "country": "Canada",
+      "description": "Persian-language housing and rental information in Vancouver, Canada."
+    },
+    {
+      "name": "Buy Sell Rent Real Estate Vancouver",
+      "username": "BuySellRentRealEstateVancouver",
+      "country": "Canada",
+      "description": "Real-estate listings and housing opportunities in Vancouver, Canada."
+    },
+    {
+      "name": "Amlak Toronto",
+      "username": "Amlak_toronto",
+      "country": "Canada",
+      "description": "Real-estate and housing listings in Toronto, Canada."
+    },
+    {
+      "name": "House Toronto",
+      "username": "HouseToronto",
+      "country": "Canada",
+      "description": "Housing and rental listings in Toronto, Canada."
+    },
+    {
+      "name": "Toronto Rental Market",
+      "username": "torontorentalmarket",
+      "country": "Canada",
+      "description": "Rental listings and rental-market information in Toronto, Canada."
+    },
+    {
+      "name": "Toronto Pro Team",
+      "username": "TorontoProTeam",
+      "country": "Canada",
+      "description": "Real-estate and housing information related to Toronto, Canada."
+    },
+    {
+      "name": "Rentals in Calgary",
+      "username": "RentalsinCalgary",
+      "country": "Canada",
+      "description": "Rental listings and housing information in Calgary, Canada."
     }
   ],
   "channelCanadaHouse": [
@@ -882,6 +942,12 @@
       "username": "ukrkanada",
       "country": "Canada",
       "description": "Marketplace and classified information related to Canada."
+    },
+    {
+      "name": "Iranian Toronto CA",
+      "username": "iraniantorontoca",
+      "country": "Canada",
+      "description": "Marketplace listings and local classified information for the Iranian community in Toronto, Canada."
     }
   ],
   "Canada_Education": [

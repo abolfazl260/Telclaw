@@ -207,7 +207,7 @@ async def test_one_destination_manual_action_can_publish_even_when_destination_i
         auto_enabled=False,
         destinations={
             country: {
-                "enabled": country != "CA",
+                "enabled": country != "IT",
                 "channel": item["channel"],
             }
             for country, item in current["destinations"].items()
@@ -246,10 +246,10 @@ async def test_one_destination_manual_action_can_publish_even_when_destination_i
     monkeypatch.setattr("backoffice_operations.database.record_system_activity", lambda *a, **k: None)
 
     operations = BackofficeOperations()
-    operations.start_active_flight_report_publish(destination="CA", requested_by=99)
+    operations.start_active_flight_report_publish(destination="IT", requested_by=99)
     await operations._tasks["active_flight_reports"]
 
-    assert selected == [{"CA": "@canada_cargo"}]
+    assert selected == [{"IT": "@italy_cargo_advertio"}]
     assert operations.state("active_flight_reports")["status"] == "completed"
 
 

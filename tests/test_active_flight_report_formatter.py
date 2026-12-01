@@ -6,13 +6,9 @@ import pytest
 
 from reports.active_flights_formatter import (
     ActiveFlightReportFormatError,
-    MAX_TELEGRAM_MESSAGE_LENGTH,
     format_active_flight_reports,
     format_destination_report,
 )
-
-
-TEHRAN = ZoneInfo("Asia/Tehran")
 
 
 def _ad(row_id, **overrides):
@@ -58,9 +54,10 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "15 آذر 1405 | 6 December 2026" in message
     assert "7 روز باقی‌مانده" in message
     assert "Tehran ← Toronto" in message
-    assert "۳۰" in message or "30" in message
+    assert "ظرفیت: 30 kg" in message
     assert "Canada 🇨🇦" in message
     assert "Iran 🇮🇷" in message
+    assert "<b>مسیر: Iran 🇮🇷 به Canada 🇨🇦</b>" in message
 
 
 @pytest.mark.parametrize(
@@ -81,13 +78,20 @@ def test_remaining_days_never_show_negative_values(departure, today, expected):
 
 
 def test_timezone_aware_now_is_converted_to_tehran_calendar_date():
-    # 2026-11-30 21:00 UTC is already 2026-12-01 in Tehran.
     now = datetime(2026, 11, 30, 21, 0, tzinfo=ZoneInfo("UTC"))
     message = format_destination_report(
         _destination(ads=[_ad(1, departure_date="2026-12-01")]),
         today=now,
     )[0]
     assert "امروز" in message
+
+
+def test_naive_datetime_is_rejected_for_remaining_day_calculation():
+    with pytest.raises(ValueError, match="timezone"):
+        format_destination_report(
+            _destination(ads=[_ad(1)]),
+            today=datetime(2026, 12, 1, 0, 0),
+        )
 
 
 def test_optional_fields_are_omitted_when_missing_or_invalid():
@@ -148,12 +152,12 @@ def test_dynamic_html_is_escaped_and_no_ad_links_are_added():
 
 def test_ads_are_sorted_by_departure_date_before_formatting():
     advertisements = [
-        _ad(1, departure_date="2026-12-10"),
-        _ad(2, departure_date="2026-12-03"),
-        _ad(3, departure_date="2026-12-06"),
+        _ad(1, origin_city="Late trip", departure_date="2026-12-10"),
+        _ad(2, origin_city="Early trip", departure_date="2026-12-03"),
+        _ad(3, origin_city="Mid trip", departure_date="2026-12-06"),
     ]
     message = format_destination_report(_destination(ads=advertisements))[0]
-    assert message.index("2. Tehran") < message.index("3. Tehran") < message.index("1. Tehran")
+    assert message.index("1. Early trip") < message.index("2. Mid trip") < message.index("3. Late trip")
 
 
 def test_unknown_advertio_count_is_not_misrepresented_as_zero():
@@ -207,7 +211,8 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
         for message in messages
     )
     assert all("گزارش آگهی‌های فعال پرواز" in message for message in messages)
-    assert all("Canada 🇨🇦" in message and "146" in message for message in messages)
+    assert all("<b>مسیر: Iran 🇮🇷 به Canada 🇨🇦</b>" in message for message in messages)
+    assert all("146" in message for message in messages)
     assert all("مبدأ: Iran 🇮🇷" in message for message in messages)
     assert all("تعداد آگهی از این مبدأ: <b>54</b>" in message for message in messages)
     assert all("بخش " in message for message in messages)

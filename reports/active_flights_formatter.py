@@ -169,6 +169,7 @@ def _message_length(value: str) -> int:
 
 
 def _destination_header(
+    origin: str,
     destination: str,
     active_count: int,
     published_count: int | None,
@@ -180,10 +181,9 @@ def _destination_header(
     )
     return "\n".join((
         "✈️ <b>گزارش آگهی‌های فعال پرواز</b>",
-        f"<b>مسیر: {_country_label('IR') if False else ''}</b>" if False else
-        f"<b>مقصد: {_country_label(destination)}</b>",
+        f"<b>مسیر: {_country_label(origin)} به {_country_label(destination)}</b>",
         (
-            f"فهرست آگهی‌های فعال این مقصد شامل <b>{active_count:,} آگهی</b> "
+            f"فهرست آگهی‌های فعال این مسیر شامل <b>{active_count:,} آگهی</b> "
             "ثبت‌شده در سامانه است."
         ),
         (
@@ -192,7 +192,7 @@ def _destination_header(
             '<a href="https://t.me/advertio_bot">@advertio_bot</a> مراجعه کنید. '
             'پشتیبانی: <a href="https://t.me/advertio_support">@advertio_support</a>'
         ),
-        "📊 <b>نمای کلی مقصد</b>",
+        "📊 <b>نمای کلی مسیر</b>",
         f"• مجموع آگهی‌های فعال: <b>{active_count:,}</b>",
         f"• آگهی‌های منتشرشده در Advertio: <b>{published}</b>",
         "━━━━━━━━━━━━━━",
@@ -290,7 +290,7 @@ def format_destination_report(
     """Format one destination's report into sendMessage-ready HTML strings.
 
     Each origin group is a separate message. Every message (including split
-    parts) repeats the introduction, destination statistics and origin count.
+    parts) repeats the introduction, route statistics and origin count.
     Empty destinations produce no message. The function performs no I/O.
     """
     if not isinstance(destination_report, dict):
@@ -353,9 +353,11 @@ def format_destination_report(
         return []
 
     current_day = _today(today)
-    header = _destination_header(destination, active_count, published_count)
     messages: list[str] = []
     for origin, advertisements in normalized_groups:
+        header = _destination_header(
+            origin, destination, active_count, published_count
+        )
         messages.extend(
             _split_origin_group(
                 header, origin, advertisements, current_day, max_length
@@ -375,6 +377,8 @@ def format_active_flight_reports(
         raise TypeError("report must contain a destinations dictionary")
     formatted = {}
     for destination, destination_report in report["destinations"].items():
+        if not isinstance(destination_report, dict):
+            raise TypeError("each destination report must be a dictionary")
         if str(destination).strip().upper() != str(
             destination_report.get("destination_country", "")
         ).strip().upper():

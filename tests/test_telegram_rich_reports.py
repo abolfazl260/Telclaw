@@ -42,5 +42,7 @@ async def test_operational_report_is_sent_as_rtl_telegram_rich_message(monkeypat
     assert "<h1>" in rich["html"]
     assert "<table bordered striped compact>" in rich["html"]
     assert "<th>شاخص</th><th>مقدار</th>" in rich["html"]
+    assert "<td>کانال</td>" in rich["html"]
     assert "@sample&lt;script&gt;" in rich["html"]
     assert "<b>12</b>" in rich["html"]
+    assert "<b>تکمیل شد</b>" in rich["html"]

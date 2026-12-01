@@ -738,14 +738,131 @@ class TelegramMonitor:
             await self.broadcast_admin_errors(alert)
             if context:
                 await self._broadcast_original_message(context)
-    async def report(self,kind,stats):
+    async def report(self, kind, stats):
+        """Persist and broadcast an operational report as a native Telegram Rich Message."""
         try:
-            database.record_system_activity(kind,"INFO","telegram_monitor",f"{kind} report",stats)
+            database.record_system_activity(
+                kind, "INFO", "telegram_monitor", f"{kind} report", stats
+            )
         except Exception:
-            logger.exception("Failed to persist %s report activity",kind)
-        titles={"crawl":"📥 CRAWL REPORT","processing":"⚙️ PROCESSING REPORT","classification":"🏷️ AI CLASSIFICATION REPORT","ai":"🤖 AI REPORT","advertio":"📤 ADVERTIO REPORT"}; lines=[f"<b>{titles.get(kind,kind.upper()+' REPORT')}</b>",f"🕐 <b>Time:</b> {self._tehran_timestamp(datetime.utcnow().isoformat())} Tehran"]
-        for key,value in stats.items():lines.append(f"<b>{html.escape(str(key))}:</b> {html.escape(str(value))}")
-        await self.broadcast("\n".join(lines))
+            logger.exception("Failed to persist %s report activity", kind)
+
+        titles = {
+            "crawl": "📥 گزارش کرال کانال",
+            "processing": "⚙️ گزارش پردازش پیام‌ها",
+            "classification": "🏷️ گزارش دسته‌بندی هوش مصنوعی",
+            "ai": "🤖 گزارش استخراج اطلاعات با هوش مصنوعی",
+            "advertio": "📤 گزارش ارسال به Advertio",
+            "advertio_cargo": "📦 گزارش ارسال کارگو به Advertio",
+            "advertio_jobs": "💼 گزارش ارسال فرصت‌های شغلی به Advertio",
+            "advertio_deletions": "🗑️ گزارش حذف آگهی‌های Advertio",
+        }
+        title = titles.get(kind, f"📊 گزارش {str(kind).replace('_', ' ')}")
+        generated_at = self._tehran_timestamp(datetime.utcnow().isoformat())
+
+        field_labels = {
+            "channel": "کانال",
+            "saved": "پیام‌های ذخیره‌شده",
+            "media_saved": "رسانه‌های ذخیره‌شده",
+            "media_failed": "خطاهای دریافت رسانه",
+            "filtered": "پیام‌های فیلترشده",
+            "bot_skipped": "پیام‌های ربات",
+            "no_username": "بدون نام کاربری",
+            "weak_text": "متن ناکافی",
+            "from_date": "از تاریخ",
+            "to_date": "تا تاریخ",
+            "found": "یافت‌شده",
+            "processed": "پردازش‌شده",
+            "failed": "ناموفق",
+            "skipped": "ردشده",
+            "stopped": "متوقف‌شده",
+            "status": "وضعیت",
+            "remaining": "باقی‌مانده",
+            "disabled": "غیرفعال",
+            "sent": "ارسال‌شده",
+            "already_existed": "از قبل موجود",
+            "rejected": "ردشده",
+        }
+        value_labels = {
+            "completed": "تکمیل شد",
+            "failed": "ناموفق",
+            "stopped": "متوقف شد",
+            "disabled": "غیرفعال",
+            "enabled": "فعال",
+            "pending": "در انتظار",
+            "waiting": "در صف انتظار",
+            "processing": "در حال پردازش",
+            "retry": "نیازمند تلاش مجدد",
+            "partial": "ناقص",
+        }
+
+        rows = []
+        for key, value in (stats or {}).items():
+            key_text = str(key)
+            label = field_labels.get(
+                key_text,
+                key_text.replace("_", " ").strip().capitalize(),
+            )
+            if isinstance(value, (dict, list, tuple)):
+                value = json.dumps(value, ensure_ascii=False, default=str)
+            if value is None:
+                value = "—"
+            elif isinstance(value, bool):
+                value = "بله" if value else "خیر"
+            elif isinstance(value, str):
+                value = value_labels.get(value.casefold(), value)
+            value_text = str(value)
+            if len(value_text) > 1500:
+                value_text = value_text[:1497] + "..."
+            rows.append(
+                "<tr>"
+                f"<td>{html.escape(label)}</td>"
+                f"<td><b>{html.escape(value_text)}</b></td>"
+                "</tr>"
+            )
+
+        if rows:
+            details = (
+                "<table bordered striped compact>"
+                "<tr><th>شاخص</th><th>مقدار</th></tr>"
+                + "".join(rows)
+                + "</table>"
+            )
+        else:
+            details = "<p>برای این مرحله جزئیاتی ثبت نشده است.</p>"
+
+        rich_message = {
+            "html": (
+                f"<h1>{html.escape(title)}</h1>"
+                f"<p>🕐 <b>زمان گزارش:</b> {html.escape(generated_at)} تهران</p>"
+                "<hr/>"
+                + details
+            ),
+            "is_rtl": True,
+            "skip_entity_detection": False,
+        }
+
+        if not self.enabled:
+            return
+
+        for subscriber in database.get_monitor_subscribers():
+            chat_id = subscriber.get("chat_id")
+            if not self._is_admin_chat(chat_id):
+                continue
+            try:
+                await self._api(
+                    "sendRichMessage",
+                    {
+                        "chat_id": int(chat_id),
+                        "rich_message": rich_message,
+                    },
+                )
+            except Exception:
+                logger.warning(
+                    "Telegram rich report delivery failed for subscriber %s",
+                    chat_id,
+                    exc_info=True,
+                )
 _monitor=None
 def get_telegram_monitor():
     global _monitor

@@ -229,7 +229,7 @@ async def test_all_countries_channel_publishes_each_discovered_destination(monke
     assert [payload["chat_id"] for _, payload in monitor.calls] == [
         "@Advertio_cargo", "@Advertio_cargo"
     ]
-    combined_html = "\\n".join(
+    combined_html = "\n".join(
         payload["rich_message"]["html"] for _, payload in monitor.calls
     )
     assert "Canada" in combined_html

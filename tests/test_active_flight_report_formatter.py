@@ -51,17 +51,22 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     report = _destination(ads=[_ad(1)])
     message = format_destination_report(report, today=date(2026, 11, 29))[0]
 
-    assert "15 آذر 1405 | 6 December 2026" in message
+    assert "15 آذر | 6 December" in message
+    assert "1405" not in message and "2026" not in message
     assert "7 روز باقی‌مانده" in message
-    assert "Tehran ← Toronto" in message
-    assert "ظرفیت: 30 kg" in message
     assert "Canada 🇨🇦" in message
     assert "Iran 🇮🇷" in message
     assert "<b>مسیر: Iran 🇮🇷 به Canada 🇨🇦</b>" in message
     assert "<table bordered striped>" in message
-    assert "<th>مسیر</th>" in message
+    assert "<th>مبدأ</th>" in message
+    assert "<th>مقصد</th>" in message
     assert "<th align=\"center\">تاریخ پرواز</th>" in message
-    assert "<td><b>1. Tehran ← Toronto</b></td>" in message
+    assert "<th align=\"center\">زمان مانده</th>" in message
+    assert "<td>1. Tehran</td><td>Toronto</td>" in message
+    assert "<th>جزئیات</th>" not in message
+    assert "ظرفیت: 30 kg" not in message
+    assert "<blockquote>" in message
+    assert "<b>پشتیبانی:</b>" in message
 
 
 @pytest.mark.parametrize(
@@ -118,7 +123,7 @@ def test_optional_fields_are_omitted_when_missing_or_invalid():
     assert "قیمت" not in message
 
 
-def test_valid_optional_fields_are_rendered():
+def test_optional_cargo_details_are_excluded_from_the_flight_table():
     advertisement = _ad(
         1,
         weight=30,
@@ -130,10 +135,11 @@ def test_valid_optional_fields_are_rendered():
         currency="EUR",
     )
     message = format_destination_report(_destination(ads=[advertisement]))[0]
-    assert "ظرفیت: 30 kg" in message
-    assert "تعداد: 2" in message
-    assert "حجم: 1.5 m³" in message
-    assert "قیمت: 25 EUR" in message
+    assert "<th>جزئیات</th>" not in message
+    assert "ظرفیت: 30 kg" not in message
+    assert "تعداد: 2" not in message
+    assert "حجم: 1.5 m³" not in message
+    assert "قیمت: 25 EUR" not in message
 
 
 def test_dynamic_html_is_escaped_and_no_ad_links_are_added():
@@ -149,6 +155,10 @@ def test_dynamic_html_is_escaped_and_no_ad_links_are_added():
     assert "<script>" not in message
     assert "&lt;script&gt;" in message
     assert "Toronto &amp; Vancouver" in message
+    assert "<blockquote>" in message
+    assert 'href="https://advertio.net"' in message
+    assert 'href="https://t.me/advertio_bot"' in message
+    assert 'href="https://t.me/advertio_support"' in message
     assert "kg &amp; &lt;unit&gt;" in message
     assert 'href="https://advertio.net"' in message
     assert "t.me/flight-report-test" not in message
@@ -219,11 +229,13 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
     assert all("<b>مسیر: Iran 🇮🇷 به Canada 🇨🇦</b>" in message for message in messages)
     assert all("146" in message for message in messages)
     assert all("مبدأ: Iran 🇮🇷" in message for message in messages)
+    assert all("<th>مقصد</th>" in message for message in messages)
+    assert all("<th align=\"center\">زمان مانده</th>" in message for message in messages)
     assert all("تعداد آگهی از این مبدأ: <b>54</b>" in message for message in messages)
     assert all("بخش " in message for message in messages)
     combined = "\n".join(messages)
     for index in range(1, 55):
-        assert combined.count(f"<b>{index}.") == 1
+        assert combined.count(f"<td>{index}. Tehran {index} ") == 1
     assert "Tehran 1 " in combined and "Tehran 54 " in combined
     assert not combined.endswith("━━━━━━━━━━━━━━")
 

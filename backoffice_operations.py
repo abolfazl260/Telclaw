@@ -771,7 +771,7 @@ class BackofficeOperations:
         return self.accounts.registration_state(session_name)
 
     def start_active_flight_report_publish(self, destination=None, requested_by=None):
-        """Start one guarded manual active-flight report publication task."""
+        """Start a manual report publication serialized with the crawl pipeline."""
         country = str(destination or "").strip().upper() or None
         if country is not None and country not in {"CA", "DE", "RU"}:
             raise ValueError("Unknown active flight report destination")
@@ -781,54 +781,63 @@ class BackofficeOperations:
             from reports.active_flights import build_active_flight_reports
             from reports.active_flights_publisher import publish_active_flight_reports
             from reports.active_flights_settings import (
-                enabled_destination_channels,
                 get_settings,
                 record_publish_failure,
                 record_publish_results,
             )
 
-            settings = get_settings()
-            if country is None:
-                channels = enabled_destination_channels()
-            else:
-                # An explicit one-destination manual action is an administrator
-                # override. The enabled flag controls automatic publishing and
-                # the "all enabled" action, not an intentional one-off request.
-                channels = {
-                    country: settings["destinations"][country]["channel"]
-                }
+            channels = {}
+            async with self.pipeline_lock:
+                try:
+                    settings = get_settings()
+                    if country is None:
+                        channels = {
+                            code: item["channel"]
+                            for code, item in settings["destinations"].items()
+                            if code in {"CA", "DE", "RU"}
+                            and item.get("enabled")
+                            and item.get("channel")
+                        }
+                    else:
+                        # An explicit one-destination manual action is an
+                        # administrator override even when auto delivery is off.
+                        channels = {
+                            country: settings["destinations"][country]["channel"]
+                        }
 
-            if not channels:
-                return {
-                    "sent": 0,
-                    "failed": 0,
-                    "destinations": {},
-                    "reason": "no_enabled_destinations",
-                    "manual": True,
-                }
+                    if not channels:
+                        return {
+                            "sent": 0,
+                            "failed": 0,
+                            "destinations": {},
+                            "reason": "no_enabled_destinations",
+                            "manual": True,
+                        }
 
-            try:
-                monitor = get_telegram_monitor()
-                if not str(getattr(monitor, "token", "") or "").strip():
-                    raise RuntimeError("Telegram Bot token is not configured")
-                report = await asyncio.to_thread(
-                    build_active_flight_reports, tuple(channels)
-                )
-                result = await publish_active_flight_reports(
-                    monitor, channels, report=report
-                )
-                result["generated_at"] = report.get("generated_at")
-                result["manual"] = True
-                record_publish_results(
-                    report, result, admin_id=requested_by
-                )
-                return result
-            except Exception as exc:
-                record_publish_failure(
-                    channels, f"{exc.__class__.__name__}: {exc}",
-                    admin_id=requested_by,
-                )
-                raise
+                    monitor = get_telegram_monitor()
+                    if not str(getattr(monitor, "token", "") or "").strip():
+                        raise RuntimeError("Telegram Bot token is not configured")
+
+                    report = await asyncio.to_thread(
+                        build_active_flight_reports, tuple(channels)
+                    )
+                    result = await publish_active_flight_reports(
+                        monitor, channels, report=report
+                    )
+                    result["generated_at"] = report.get("generated_at")
+                    result["manual"] = True
+                    record_publish_results(
+                        report, result, admin_id=requested_by
+                    )
+                    return result
+                except Exception as exc:
+                    if channels:
+                        record_publish_failure(
+                            channels,
+                            f"{exc.__class__.__name__}: {exc}",
+                            admin_id=requested_by,
+                        )
+                    raise
 
         params = {"destination": country or "all_enabled"}
         return self._start_background(

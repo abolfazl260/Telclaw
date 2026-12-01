@@ -74,7 +74,7 @@ def _insert_active_flight(message_id, *, destination, origin="IR"):
                 "Integration test cargo listing",
                 "Tehran",
                 origin,
-                {"CA": "Toronto", "DE": "Berlin", "RU": "Moscow"}[destination],
+                {"CA": "Toronto", "DE": "Berlin", "RU": "Moscow", "IT": "Rome"}[destination],
                 destination,
                 departure,
                 "10:30",
@@ -107,8 +107,8 @@ def _enable_all_destinations():
 @pytest.mark.parametrize(
     ("fail_channel", "expected_sent", "expected_failed"),
     [
-        (None, 3, 0),
-        ("@German_Advertio_transfer", 2, 1),
+        (None, 4, 0),
+        ("@German_Advertio_transfer", 3, 1),
     ],
 )
 async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
@@ -123,6 +123,7 @@ async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
     _insert_active_flight(1, destination="CA")
     _insert_active_flight(2, destination="DE")
     _insert_active_flight(3, destination="RU")
+    _insert_active_flight(4, destination="IT")
     _enable_all_destinations()
 
     bot = FakeTelegramBot(fail_channel=fail_channel)
@@ -134,7 +135,7 @@ async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
 
     assert result["sent"] == expected_sent
     assert result["failed"] == expected_failed
-    assert len(bot.calls) == 3
+    assert len(bot.calls) == 4
     assert all(method == "sendRichMessage" for method, _ in bot.calls)
     assert all(set(payload) == {"chat_id", "rich_message"} for _, payload in bot.calls)
     assert all(payload["rich_message"]["is_rtl"] is True for _, payload in bot.calls)
@@ -161,8 +162,10 @@ async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
     destinations = result["destinations"]
     assert destinations["CA"]["sent"] == 1
     assert destinations["RU"]["sent"] == 1
+    assert destinations["IT"]["sent"] == 1
     assert destinations["CA"]["status"] == "sent"
     assert destinations["RU"]["status"] == "sent"
+    assert destinations["IT"]["status"] == "sent"
     assert destinations["DE"]["failed"] == (1 if fail_channel else 0)
     assert destinations["DE"]["status"] == ("failed" if fail_channel else "sent")
 
@@ -173,12 +176,14 @@ async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
     assert "Canada" in by_channel["@canada_cargo"]
     assert "Germany" in by_channel["@German_Advertio_transfer"]
     assert "Russia" in by_channel["@cargo_advertio_ru"]
+    assert "Italy" in by_channel["@italy_cargo_advertio"]
+    assert "Rome" in by_channel["@italy_cargo_advertio"]
     assert "Tehran" in by_channel["@canada_cargo"]
     assert "Tehran" in by_channel["@German_Advertio_transfer"]
     assert "Tehran" in by_channel["@cargo_advertio_ru"]
 
     persisted = active_flights_settings.get_settings()["destinations"]
-    for country in ("CA", "RU"):
+    for country in ("CA", "RU", "IT"):
         item = persisted[country]
         assert item["latest_status"] == "sent"
         assert item["latest_active_count"] == 1

@@ -779,8 +779,10 @@ class BackofficeOperations:
 
     def start_active_flight_report_publish(self, destination=None, requested_by=None):
         """Start a manual report publication serialized with the crawl pipeline."""
+        from reports.active_flights_settings import DEFAULT_DESTINATION_CHANNELS
+
         country = str(destination or "").strip().upper() or None
-        if country is not None and country not in {"CA", "DE", "RU"}:
+        if country is not None and country not in DEFAULT_DESTINATION_CHANNELS:
             raise ValueError("Unknown active flight report destination")
 
         async def operation(_stop_event):
@@ -801,7 +803,7 @@ class BackofficeOperations:
                         channels = {
                             code: item["channel"]
                             for code, item in settings["destinations"].items()
-                            if code in {"CA", "DE", "RU"}
+                            if code in DEFAULT_DESTINATION_CHANNELS
                             and item.get("enabled")
                             and item.get("channel")
                         }

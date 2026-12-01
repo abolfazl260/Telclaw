@@ -323,3 +323,73 @@ def test_backoffice_registers_report_settings_and_manual_publishing_routes(activ
     for handler in app.on_cleanup:
         # Cleanup is async and the test creates no active tasks.
         pass
+
+
+
+@pytest.mark.asyncio
+async def test_settings_post_persists_values_and_redirects(active_report_db):
+    class Request(dict):
+        async def post(self):
+            return {
+                "auto_enabled": "1",
+                "CA_enabled": "1",
+                "CA_channel": "@canada_cargo",
+                "DE_channel": "@german_report",
+                "RU_enabled": "1",
+                "RU_channel": "@russia_report",
+            }
+
+    request = Request(session={"admin_id": 321})
+    with pytest.raises(web.HTTPSeeOther) as redirect:
+        await backoffice_web.save_active_flight_report_settings(request)
+
+    assert redirect.value.location == "/settings?notice=flight_reports_saved"
+    settings = active_flights_settings.get_settings()
+    assert settings["auto_enabled"] is True
+    assert settings["destinations"]["CA"]["enabled"] is True
+    assert settings["destinations"]["DE"]["enabled"] is False
+    assert settings["destinations"]["RU"]["channel"] == "@russia_report"
+
+
+@pytest.mark.asyncio
+async def test_manual_publish_action_passes_selected_destination_to_operations():
+    calls = []
+
+    class FakeOperations:
+        def start_active_flight_report_publish(self, destination=None, requested_by=None):
+            calls.append((destination, requested_by))
+            return {"status": "queued"}
+
+    class Request(dict):
+        app = {"operations": FakeOperations()}
+
+        async def post(self):
+            return {"destination": "CA"}
+
+    request = Request(session={"admin_id": 456})
+    with pytest.raises(web.HTTPSeeOther) as redirect:
+        await backoffice_web.publish_active_flight_report_action(request)
+
+    assert redirect.value.location == "/settings?notice=flight_report_started"
+    assert calls == [("CA", 456)]
+
+
+@pytest.mark.asyncio
+async def test_manual_publish_all_action_uses_enabled_destination_selection():
+    calls = []
+
+    class FakeOperations:
+        def start_active_flight_report_publish(self, destination=None, requested_by=None):
+            calls.append((destination, requested_by))
+
+    class Request(dict):
+        app = {"operations": FakeOperations()}
+
+        async def post(self):
+            return {"destination": "all"}
+
+    request = Request(session={"admin_id": 789})
+    with pytest.raises(web.HTTPSeeOther):
+        await backoffice_web.publish_active_flight_report_action(request)
+
+    assert calls == [(None, 789)]

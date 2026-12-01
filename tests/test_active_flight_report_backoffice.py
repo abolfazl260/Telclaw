@@ -27,6 +27,8 @@ def test_defaults_register_all_destinations_and_persist_admin_changes(active_rep
     assert defaults["destinations"]["CA"]["channel"] == "@canada_cargo"
     assert defaults["destinations"]["DE"]["channel"] == "@German_Advertio_transfer"
     assert defaults["destinations"]["RU"]["channel"] == "@cargo_advertio_ru"
+    assert defaults["destinations"]["IT"]["name"] == "Italy"
+    assert defaults["destinations"]["IT"]["channel"] == "@italy_cargo_advertio"
     assert all(item["enabled"] for item in defaults["destinations"].values())
 
     updated = active_flights_settings.save_settings(
@@ -35,6 +37,7 @@ def test_defaults_register_all_destinations_and_persist_admin_changes(active_rep
             "CA": {"enabled": False, "channel": "@new_canada_channel"},
             "DE": {"enabled": True, "channel": "-1001234567890"},
             "RU": {"enabled": False, "channel": "@cargo_advertio_ru"},
+            "IT": {"enabled": True, "channel": "@italy_cargo_advertio"},
         },
         admin_id=77,
     )
@@ -48,6 +51,7 @@ def test_defaults_register_all_destinations_and_persist_admin_changes(active_rep
     assert reopened["auto_enabled"] is True
     assert reopened["destinations"]["CA"]["channel"] == "@new_canada_channel"
     assert reopened["destinations"]["RU"]["enabled"] is False
+    assert reopened["destinations"]["IT"]["channel"] == "@italy_cargo_advertio"
 
 
 @pytest.mark.parametrize(
@@ -180,11 +184,12 @@ async def test_manual_all_publishes_enabled_destinations_even_when_auto_is_disab
 
     state = operations.state("active_flight_reports")
     assert state["status"] == "completed"
-    assert built == [("CA", "RU")]
+    assert built == [("CA", "RU", "IT")]
     assert sent[0][0] is monitor
     assert sent[0][1] == {
         "CA": "@canada_cargo",
         "RU": "@cargo_advertio_ru",
+        "IT": "@italy_cargo_advertio",
     }
     assert state["result"]["manual"] is True
     assert active_flights_settings.get_settings()["destinations"]["CA"]["latest_status"] == "skipped"
@@ -309,6 +314,8 @@ async def test_settings_page_shows_destination_configuration_and_manual_actions(
     assert 'name="CA_channel"' in response.text
     assert 'name="DE_enabled"' in response.text
     assert 'name="RU_channel"' in response.text
+    assert 'name="IT_enabled"' in response.text
+    assert 'name="IT_channel"' in response.text
     assert 'value="all"' in response.text
     assert 'value="CA"' in response.text
     assert "Last successful publish:" in response.text
@@ -337,6 +344,8 @@ async def test_settings_post_persists_values_and_redirects(active_report_db):
                 "DE_channel": "@german_report",
                 "RU_enabled": "1",
                 "RU_channel": "@russia_report",
+                "IT_enabled": "1",
+                "IT_channel": "@italy_cargo_advertio",
             }
 
     request = Request(session={"admin_id": 321})
@@ -349,6 +358,8 @@ async def test_settings_post_persists_values_and_redirects(active_report_db):
     assert settings["destinations"]["CA"]["enabled"] is True
     assert settings["destinations"]["DE"]["enabled"] is False
     assert settings["destinations"]["RU"]["channel"] == "@russia_report"
+    assert settings["destinations"]["IT"]["enabled"] is True
+    assert settings["destinations"]["IT"]["channel"] == "@italy_cargo_advertio"
 
 
 @pytest.mark.asyncio

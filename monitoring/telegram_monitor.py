@@ -764,7 +764,7 @@ class TelegramMonitor:
         for key, value in (stats or {}).items():
             label = str(key).replace("_", " ").strip().capitalize()
             if isinstance(value, (dict, list, tuple)):
-                value = json.dumps(value, ensure_ascii=False, sort_keys=True)
+                value = json.dumps(value, ensure_ascii=False, default=str)
             if value is None:
                 value = "—"
             elif isinstance(value, bool):

@@ -2516,6 +2516,54 @@ async def ai_provider_status(request):
 
 def _active_flight_reports_settings_html(settings, operation_state, csrf):
     destinations = settings["destinations"]
+    all_item = settings.get("all_countries") or {}
+    all_enabled = "checked" if all_item.get("enabled") else ""
+    all_channel = _escape(all_item.get("channel") or "")
+    all_status = _escape(all_item.get("latest_status") or "never")
+    all_success_at = _escape(all_item.get("latest_success_at") or "—")
+    all_attempt_at = _escape(all_item.get("latest_attempt_at") or "—")
+    all_active_count = _escape(
+        all_item.get("latest_active_count")
+        if all_item.get("latest_active_count") is not None else "—"
+    )
+    all_advertio_count = _escape(
+        all_item.get("latest_advertio_count")
+        if all_item.get("latest_advertio_count") is not None else "—"
+    )
+    all_messages_sent = _escape(
+        all_item.get("latest_messages_sent")
+        if all_item.get("latest_messages_sent") is not None else "—"
+    )
+    all_error_html = (
+        f'<p class="flight-error"><strong>Latest error:</strong> {_escape(all_item["latest_error"])}</p>'
+        if all_item.get("latest_error") else ""
+    )
+    all_countries_html = f"""
+        <article class="flight-destination">
+          <div class="flight-heading">
+            <h3>All countries (ALL)</h3>
+            <label><input type="checkbox" name="ALL_enabled" value="1" {all_enabled}> Destination enabled</label>
+          </div>
+          <label class="flight-channel">Telegram destination
+            <input type="text" name="ALL_channel" value="{all_channel}" required maxlength="40"
+                   autocomplete="off" spellcheck="false">
+          </label>
+          <div class="flight-status">
+            <span>Latest status: <strong>{all_status}</strong></span>
+            <span>Last attempt: <strong>{all_attempt_at}</strong></span>
+            <span>Last successful publish: <strong>{all_success_at}</strong></span>
+            <span>Active ads in latest report: <strong>{all_active_count}</strong></span>
+            <span>Advertio published count: <strong>{all_advertio_count}</strong></span>
+            <span>Telegram messages sent: <strong>{all_messages_sent}</strong></span>
+          </div>
+          {all_error_html}
+        </article>"""
+    all_countries_action = f"""
+        <form method="post" action="/settings/active-flight-reports/publish">
+          <input type="hidden" name="csrf" value="{csrf}">
+          <input type="hidden" name="destination" value="ALL">
+          <button type="submit" class="secondary">Publish all countries to Advertio_cargo now</button>
+        </form>"""
     rows = []
     actions = []
     for country, item in destinations.items():
@@ -2575,13 +2623,13 @@ def _active_flight_reports_settings_html(settings, operation_state, csrf):
     return f"""
     <section class="backoffice-panel active-flight-reports">
       <h2>Active Flight Reports</h2>
-      <p class="backoffice-muted">Manage the Canada, Germany, Russia and Italy report destinations. Settings are persisted in SQLite.
+      <p class="backoffice-muted">Manage the country-specific report destinations and the all-countries report sent to Advertio_cargo. Settings are persisted in SQLite.
       Manual publishing remains available when automatic publishing is disabled.</p>
       <form method="post" action="/settings/active-flight-reports/save">
         <input type="hidden" name="csrf" value="{csrf}">
         <label class="flight-auto"><input type="checkbox" name="auto_enabled" value="1" {auto_checked}>
           Enable automatic publishing after a successful processing cycle</label>
-        <div class="flight-destinations">{''.join(rows)}</div>
+        <div class="flight-destinations">{all_countries_html}{''.join(rows)}</div>
         <button type="submit">Save report settings</button>
       </form>
       <div class="flight-manual-actions">
@@ -2590,6 +2638,7 @@ def _active_flight_reports_settings_html(settings, operation_state, csrf):
           <input type="hidden" name="destination" value="all">
           <button type="submit">Publish all enabled destinations now</button>
         </form>
+        {all_countries_action}
         {''.join(actions)}
       </div>
       <div class="flight-operation-state">
@@ -2740,10 +2789,15 @@ async def save_active_flight_report_settings(request):
             "enabled": data.get(f"{country}_enabled") == "1",
             "channel": data.get(f"{country}_channel", ""),
         }
+    all_countries = {
+        "enabled": data.get("ALL_enabled") == "1",
+        "channel": data.get("ALL_channel", ""),
+    }
     try:
         active_flights_settings.save_settings(
             auto_enabled=data.get("auto_enabled") == "1",
             destinations=destinations,
+            all_countries=all_countries,
             admin_id=request["session"]["admin_id"],
         )
     except (TypeError, ValueError) as exc:
@@ -2753,12 +2807,19 @@ async def save_active_flight_report_settings(request):
 
 async def publish_active_flight_report_action(request):
     data = await request.post()
-    destination = str(data.get("destination") or "all").strip().upper()
-    if destination != "ALL" and destination not in active_flights_settings.DEFAULT_DESTINATION_CHANNELS:
-        raise web.HTTPBadRequest(text="Unknown active flight report destination")
+    requested_destination = str(data.get("destination") or "all").strip()
+    if requested_destination == "all":
+        destination = None
+    else:
+        destination = requested_destination.upper()
+        if (
+            destination != "ALL"
+            and destination not in active_flights_settings.DEFAULT_DESTINATION_CHANNELS
+        ):
+            raise web.HTTPBadRequest(text="Unknown active flight report destination")
     try:
         request.app["operations"].start_active_flight_report_publish(
-            destination=None if destination == "ALL" else destination,
+            destination=destination,
             requested_by=request["session"]["admin_id"],
         )
     except RuntimeError as exc:

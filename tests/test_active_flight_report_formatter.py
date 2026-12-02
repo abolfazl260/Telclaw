@@ -256,13 +256,15 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
     assert all("146" in message for message in messages)
     assert all("مبدأ: Iran 🇮🇷" in message for message in messages)
     assert all("<th>مقصد</th>" in message for message in messages)
-    assert "زمان مانده" not in message
+    assert all('<th align="center">تاریخ</th>' in message for message in messages)
+    assert all("زمان مانده" not in message for message in messages)
     assert all("تعداد آگهی از این مبدأ: <b>54</b>" in message for message in messages)
     assert all("بخش " in message for message in messages)
     combined = "\n".join(messages)
     for index in range(1, 55):
-        assert combined.count(f"<td>{index}. Tehran {index} ") == 1
+        assert combined.count(f"<td>Tehran {index} ") == 1
     assert "Tehran 1 " in combined and "Tehran 54 " in combined
+    assert ". Tehran " not in combined
     assert not combined.endswith("━━━━━━━━━━━━━━")
 
 

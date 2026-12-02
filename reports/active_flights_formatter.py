@@ -176,7 +176,7 @@ def _destination_header(
     )
 
 
-def _origin_header(part_label: str | None = None) -> str:
+def _part_header(part_label: str | None = None) -> str:
     """Render only the pagination marker; route countries are already in the title."""
     if not part_label:
         return ""
@@ -207,7 +207,6 @@ def _compose_message(
 
 def _split_origin_group(
     destination_header: str,
-    origin: str,
     advertisements: list[dict],
     today: date,
     max_length: int,
@@ -225,7 +224,7 @@ def _split_origin_group(
     digits = len(str(count))
     maximum_page = "9" * digits
     reserve_label = f"بخش {maximum_page} از {maximum_page}"
-    reserved_header = _origin_header(reserve_label)
+    reserved_header = _part_header(reserve_label)
 
     chunks: list[list[str]] = []
     current: list[str] = []
@@ -267,7 +266,7 @@ def _split_origin_group(
         )
         message = _compose_message(
             destination_header,
-            _origin_header(part_label),
+            _part_header(part_label),
             chunk,
         )
         if (
@@ -290,7 +289,8 @@ def format_destination_report(
     """Format one destination's report into Telegram Rich Message HTML strings.
 
     Each origin group is a separate message. Every message (including split
-    parts) repeats the route heading, contact block and origin count.
+    parts) repeats the route heading and contact block. The origin is stated
+    once in the route title; only a pagination marker is added when needed.
     Empty destinations produce no message. The function performs no I/O.
     """
     if not isinstance(destination_report, dict):
@@ -360,7 +360,7 @@ def format_destination_report(
         )
         messages.extend(
             _split_origin_group(
-                header, origin, advertisements, current_day, max_length
+                header, advertisements, current_day, max_length
             )
         )
     return messages
@@ -436,7 +436,7 @@ def format_origin_group_report(
         origin, destination, count, published_total_count
     )
     return _split_origin_group(
-        header, origin, _sort_advertisements(advertisements), current_day, max_length
+        header, _sort_advertisements(advertisements), current_day, max_length
     )
 
 def format_active_flight_reports(

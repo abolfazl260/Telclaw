@@ -49,6 +49,12 @@ def _country_label(code: str) -> str:
     return f"{html.escape(name)} {_country_flag(code)}"
 
 
+def _country_route_label(code: str) -> str:
+    """Render a route country with its flag before its English name."""
+    name = COUNTRY_NAMES.get(code, code)
+    return f"{_country_flag(code)} {html.escape(name)}"
+
+
 def _text(value: object, *, fallback: str | None = None) -> str | None:
     if value is None:
         return fallback
@@ -150,8 +156,7 @@ def _destination_header(
         else f"{published_count:,}"
     )
     return (
-        "<h1>✈️ گزارش آگهی‌های فعال پرواز</h1>"
-        f"<h2><b>مسیر: {_country_label(origin)} به {_country_label(destination)}</b></h2>"
+        f'<h2 align="center"><b>مسیر: {_country_route_label(origin)} به {_country_route_label(destination)}</b></h2>'
         "<blockquote>"
         "<p><b>ℹ️ راه‌های ارتباط و پیگیری</b></p>"
         '<p>🌐 <a href="https://advertio.net"><b>Advertio.net</b></a> · وب‌سایت</p>'

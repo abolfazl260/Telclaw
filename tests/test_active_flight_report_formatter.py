@@ -54,9 +54,11 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert '<td align="center">15 آذر<br/>7 روز باقی‌مانده<br/>6 Dec</td>' in message
     assert "1405" not in message and "2026" not in message
     assert "7 روز باقی‌مانده" in message
-    assert "Canada 🇨🇦" in message
+    assert "🇨🇦 Canada" in message
     assert "Iran 🇮🇷" in message
-    assert "<b>مسیر: Iran 🇮🇷 به Canada 🇨🇦</b>" in message
+    assert '<h2 align="center"><b>مسیر: 🇮🇷 Iran به 🇨🇦 Canada</b></h2>' in message
+    assert "گزارش آگهی‌های فعال پرواز" not in message
+    assert "<h1>" not in message
     assert "<table bordered striped>" in message
     assert "<th>مبدأ</th>" in message
     assert "<th>مقصد</th>" in message
@@ -251,8 +253,8 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
         len(message.encode("utf-16-le")) // 2 <= 1700
         for message in messages
     )
-    assert all("گزارش آگهی‌های فعال پرواز" in message for message in messages)
-    assert all("<b>مسیر: Iran 🇮🇷 به Canada 🇨🇦</b>" in message for message in messages)
+    assert all('<h2 align="center"><b>مسیر: 🇮🇷 Iran به 🇨🇦 Canada</b></h2>' in message for message in messages)
+    assert all("گزارش آگهی‌های فعال پرواز" not in message for message in messages)
     assert all("146" in message for message in messages)
     assert all("مبدأ: Iran 🇮🇷" in message for message in messages)
     assert all("<th>مقصد</th>" in message for message in messages)

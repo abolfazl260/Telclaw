@@ -160,7 +160,7 @@ async def test_failure_in_one_origin_group_does_not_block_other_groups_or_destin
     monitor = FakeMonitor(
         fail_once=lambda payload: (
             payload["chat_id"] == "@canada_cargo"
-            and "مبدأ: Iran" in payload["rich_message"]["html"]
+            and "مسیر: 🇮🇷 Iran به 🇨🇦 Canada" in payload["rich_message"]["html"]
         )
     )
 

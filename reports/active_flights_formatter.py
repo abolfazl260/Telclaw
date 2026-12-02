@@ -109,7 +109,7 @@ def _ad_entry(advertisement: dict, today: date) -> tuple[str, date | None]:
         "<tr>"
         f"<td>{origin_city}</td>"
         f"<td>{destination_city}</td>"
-        f"<td align=\\"center\\">{date_cell}</td>"
+        f'<td align="center">{date_cell}</td>'
         "</tr>"
     ), departure
 

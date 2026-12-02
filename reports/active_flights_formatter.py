@@ -190,7 +190,7 @@ def _compose_message(
         "<tr>"
         "<th>مبدأ</th>"
         "<th>مقصد</th>"
-        "<th align="center">تاریخ</th>"
+        '<th align="center">تاریخ</th>'
         "</tr>"
     )
     table = (

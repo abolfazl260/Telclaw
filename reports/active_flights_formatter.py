@@ -77,7 +77,7 @@ def _date_labels(value: date) -> tuple[str, str]:
         int(part) for part in _jalali(value).split("/")
     )
     jalali_label = f"{jalali_day} {PERSIAN_MONTHS[jalali_month - 1]}"
-    gregorian_label = f"{value.day} {value.strftime('%B')}"
+    gregorian_label = f"{value.day} {value.strftime('%b')}"
     return jalali_label, gregorian_label
 
 
@@ -92,27 +92,24 @@ def _remaining_label(departure: date, today: date) -> str:
     return f"{days} روز باقی‌مانده"
 
 
-def _ad_entry(index: int, advertisement: dict, today: date) -> tuple[str, date | None]:
-    """Render one advertisement as origin, destination, date and remaining-time cells."""
+def _ad_entry(advertisement: dict, today: date) -> tuple[str, date | None]:
+    """Render one advertisement as origin, destination and a three-line date cell."""
     origin_city = _text(advertisement.get("origin_city"), fallback="نامشخص")
     destination_city = _text(advertisement.get("destination_city"), fallback="نامشخص")
-    origin_cell = f"{index}. {origin_city}"
 
     departure = _flight_date(advertisement.get("departure_date"))
     if departure is None:
-        flight_date = "—"
-        remaining = "—"
+        date_cell = "—"
     else:
         jalali, gregorian = _date_labels(departure)
-        flight_date = f"{jalali} | {gregorian}"
         remaining = _remaining_label(departure, today)
+        date_cell = f"{jalali}<br/>{remaining}<br/>{gregorian}"
 
     return (
         "<tr>"
-        f"<td>{origin_cell}</td>"
+        f"<td>{origin_city}</td>"
         f"<td>{destination_city}</td>"
-        f"<td align=\"center\">{flight_date}</td>"
-        f"<td align=\"center\">{remaining}</td>"
+        f"<td align=\\"center\\">{date_cell}</td>"
         "</tr>"
     ), departure
 
@@ -193,8 +190,7 @@ def _compose_message(
         "<tr>"
         "<th>مبدأ</th>"
         "<th>مقصد</th>"
-        "<th align=\"center\">تاریخ پرواز</th>"
-        "<th align=\"center\">زمان مانده</th>"
+        "<th align="center">تاریخ</th>"
         "</tr>"
     )
     table = (
@@ -216,8 +212,8 @@ def _split_origin_group(
 ) -> list[str]:
     count = len(advertisements)
     entries = [
-        _ad_entry(index, advertisement, today)[0]
-        for index, advertisement in enumerate(advertisements, 1)
+        _ad_entry(advertisement, today)[0]
+        for advertisement in advertisements
     ]
     if not entries:
         return []

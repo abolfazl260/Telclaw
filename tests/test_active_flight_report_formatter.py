@@ -262,7 +262,8 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
     assert all("<th>مقصد</th>" in message for message in messages)
     assert all('<th align="center">تاریخ</th>' in message for message in messages)
     assert all("زمان مانده" not in message for message in messages)
-    assert all("تعداد آگهی از این مبدأ: <b>54</b>" in message for message in messages)
+    assert all("تعداد آگهی از این مبدأ" not in message for message in messages)
+    assert all('<td align="center"><b>54</b></td><td align="center"><b>700</b></td>' in message for message in messages)
     assert all("بخش " in message for message in messages)
     combined = "\n".join(messages)
     for index in range(1, 55):

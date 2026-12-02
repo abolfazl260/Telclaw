@@ -108,6 +108,11 @@ def test_reports_reuse_transferlive_cohort_and_group_by_origin(flight_report_db)
     assert report["destinations"]["DE"]["active_count"] == 0
     assert report["destinations"]["RU"]["active_count"] == 1
     assert report["destinations"]["IT"]["active_count"] == 1
+    assert report["advertio_published_total_count"] == 0
+    assert {
+        item["advertio_published_total_count"]
+        for item in report["destinations"].values()
+    } == {0}
     assert report["generated_at"].endswith("+03:30")
 
 
@@ -138,6 +143,11 @@ def test_advertio_count_uses_sent_active_records_and_either_route_country(flight
     assert report["destinations"]["RU"]["advertio_published_count"] == 2
     assert report["destinations"]["DE"]["advertio_published_count"] == 2
     assert report["destinations"]["IT"]["advertio_published_count"] == 1
+    assert report["advertio_published_total_count"] == 5
+    assert {
+        item["advertio_published_total_count"]
+        for item in report["destinations"].values()
+    } == {5}
 
 
 def test_all_country_scope_discovers_destinations_not_in_fixed_channel_list(flight_report_db):
@@ -152,6 +162,11 @@ def test_all_country_scope_discovers_destinations_not_in_fixed_channel_list(flig
     assert report["destinations"]["JP"]["active_count"] == 1
     assert report["all_countries"]["active_count"] == 2
     assert report["all_countries"]["advertio_published_count"] == 1
+    assert report["advertio_published_total_count"] == 1
+    assert {
+        item["advertio_published_total_count"]
+        for item in report["destinations"].values()
+    } == {1}
     assert report["all_countries"]["destination_count"] == 2
 
 

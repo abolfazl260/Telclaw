@@ -83,6 +83,17 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "<ul>" not in message
 
 
+def test_date_cell_shows_jalali_relative_and_short_gregorian_on_separate_lines():
+    message = format_destination_report(
+        _destination(ads=[_ad(1, departure_date="2026-12-02")]),
+        today=date(2026, 12, 2),
+    )[0]
+
+    assert '<td align="center">11 آذر<br/>امروز<br/>2 Dec</td>' in message
+    assert "زمان مانده" not in message
+    assert "1. Tehran" not in message
+
+
 @pytest.mark.parametrize(
     ("departure", "today", "expected"),
     [

@@ -54,7 +54,7 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert '<td align="center">15 آذر<br/>7 روز باقی‌مانده<br/>6 Dec</td>' in message
     assert "1405" not in message and "2026" not in message
     assert "7 روز باقی‌مانده" in message
-    assert "Canada 🇨🇦" in message
+    assert "🇨🇦 Canada" in message
     assert "Iran 🇮🇷" in message
     assert '<h2 align="center"><b>مسیر: 🇮🇷 Iran به 🇨🇦 Canada</b></h2>' in message
     assert "گزارش آگهی‌های فعال پرواز" not in message

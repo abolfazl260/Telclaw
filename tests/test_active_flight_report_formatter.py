@@ -281,7 +281,7 @@ def test_single_ad_that_cannot_fit_is_rejected_not_truncated():
         )
 
 
-def test_each_group_gets_a_separate_message_with_identical_destination_totals():
+def test_each_group_gets_route_count_and_shared_global_advertio_total():
     report = _destination(ads=[_ad(1)], origin="IR")
     report["origin_groups"].append({
         "origin_country": "TR",

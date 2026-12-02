@@ -29,7 +29,7 @@ def _ad(row_id, **overrides):
     return data
 
 
-def _destination(*, ads=None, origin="IR", active_count=None, published=146):
+def _destination(*, ads=None, origin="IR", active_count=None, published=146, published_total=700):
     ads = list(ads or [])
     count = len(ads) if active_count is None else active_count
     groups = []
@@ -43,6 +43,7 @@ def _destination(*, ads=None, origin="IR", active_count=None, published=146):
         "destination_country": "CA",
         "active_count": count,
         "advertio_published_count": published,
+        "advertio_published_total_count": published_total,
         "origin_groups": groups,
     }
 
@@ -76,10 +77,10 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "برای مشاهده آگهی‌ها و ارتباط با آگهی‌دهنده:" not in message
     assert "نمای کلی مسیر" not in message
     assert "<table bordered>" in message
-    assert "<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in message
-    assert "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>" in message
-    assert '<td align="center"><b>1</b></td><td align="center"><b>146</b></td>' in message
     assert "فهرست آگهی‌های فعال این مسیر شامل" not in message
+    assert '<th align="center">آگهی‌های 🇮🇷</th>' in message
+    assert '<th align="center">✈️ آگهی‌های Advertio</th>' in message
+    assert '<td align="center"><b>1</b></td><td align="center"><b>700</b></td>' in message
     assert "Advertio.net ↗" not in message
     assert "ربات تلگرام ↗" not in message
     assert "<ul>" not in message
@@ -204,10 +205,9 @@ def test_ads_are_sorted_by_departure_date_before_formatting():
 
 
 def test_unknown_advertio_publication_count_is_shown_as_unavailable_in_table():
-    report = _destination(ads=[_ad(1)], published=None)
+    report = _destination(ads=[_ad(1)], published=None, published_total=None)
     message = format_destination_report(report)[0]
     assert "اطلاعات در دسترس نیست" in message
-    assert "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>" in message
 
 
 def test_empty_destinations_and_empty_origin_groups_generate_no_messages():
@@ -255,12 +255,15 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
     )
     assert all('<h2 align="center"><b>مسیر: 🇮🇷 Iran به 🇨🇦 Canada</b></h2>' in message for message in messages)
     assert all("گزارش آگهی‌های فعال پرواز" not in message for message in messages)
-    assert all("146" in message for message in messages)
+    assert all("700" in message for message in messages)
+    assert all('<th align="center">آگهی‌های 🇮🇷</th>' in message for message in messages)
+    assert all('<td align="center"><b>54</b></td><td align="center"><b>700</b></td>' in message for message in messages)
     assert all("مبدأ: Iran 🇮🇷" in message for message in messages)
     assert all("<th>مقصد</th>" in message for message in messages)
     assert all('<th align="center">تاریخ</th>' in message for message in messages)
     assert all("زمان مانده" not in message for message in messages)
-    assert all("تعداد آگهی از این مبدأ: <b>54</b>" in message for message in messages)
+    assert all("تعداد آگهی از این مبدأ" not in message for message in messages)
+    assert all('<td align="center"><b>54</b></td><td align="center"><b>700</b></td>' in message for message in messages)
     assert all("بخش " in message for message in messages)
     combined = "\n".join(messages)
     for index in range(1, 55):
@@ -279,7 +282,7 @@ def test_single_ad_that_cannot_fit_is_rejected_not_truncated():
         )
 
 
-def test_each_group_gets_a_separate_message_with_identical_destination_totals():
+def test_each_group_gets_route_count_and_shared_global_advertio_total():
     report = _destination(ads=[_ad(1)], origin="IR")
     report["origin_groups"].append({
         "origin_country": "TR",
@@ -290,9 +293,11 @@ def test_each_group_gets_a_separate_message_with_identical_destination_totals():
 
     messages = format_destination_report(report)
     assert len(messages) == 2
+    assert '<th align="center">آگهی‌های 🇮🇷</th>' in messages[0]
+    assert '<th align="center">آگهی‌های 🇹🇷</th>' in messages[1]
+    assert all('<th align="center">✈️ آگهی‌های Advertio</th>' in message for message in messages)
+    assert all('<td align="center"><b>1</b></td><td align="center"><b>700</b></td>' in message for message in messages)
     assert "مبدأ: Iran 🇮🇷" in messages[0]
     assert "مبدأ: Turkey 🇹🇷" in messages[1]
     assert all("نمای کلی مسیر" not in message for message in messages)
-    assert all("<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in message for message in messages)
-    assert all('<td align="center"><b>2</b></td>' in message for message in messages)
     assert all("Advertio.net" in message and "@advertio_support" in message for message in messages)

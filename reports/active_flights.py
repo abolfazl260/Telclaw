@@ -272,10 +272,8 @@ def build_active_flight_reports(destination_countries=None):
         else:
             destinations = requested_countries
         published_counts = _advertio_published_counts(conn, destinations)
-        all_published_count = (
-            _advertio_published_total_count(conn)
-            if include_all_countries else None
-        )
+        # One global Advertio count is reused in every destination report.
+        all_published_count = _advertio_published_total_count(conn)
 
     grouped = {country: defaultdict(list) for country in destinations}
     for row in rows:
@@ -299,10 +297,15 @@ def build_active_flight_reports(destination_countries=None):
             "destination_country": destination,
             "active_count": active_count,
             "advertio_published_count": published_counts[destination],
+            "advertio_published_total_count": all_published_count,
             "origin_groups": origin_groups,
         }
 
-    result = {"generated_at": generated_at, "destinations": reports}
+    result = {
+        "generated_at": generated_at,
+        "destinations": reports,
+        "advertio_published_total_count": all_published_count,
+    }
     if include_all_countries:
         result["all_countries"] = {
             "active_count": sum(

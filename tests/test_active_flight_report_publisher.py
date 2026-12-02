@@ -236,8 +236,8 @@ async def test_custom_channels_are_normalized_and_only_requested_destinations_ar
 async def test_all_countries_channel_publishes_each_discovered_destination(monkeypatch):
     report = {
         "destinations": {
-            "CA": _destination("CA", [_group("IR", _ad(1, "Tehran"))]),
-            "US": _destination("US", [_group("TR", _ad(2, "Istanbul"))]),
+            "CA": _destination("CA", [_group("IR", _ad(1, "Tehran"))], published_total=0),
+            "US": _destination("US", [_group("TR", _ad(2, "Istanbul"))], published_total=0),
         },
         "all_countries": {
             "active_count": 2,

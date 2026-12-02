@@ -41,12 +41,13 @@ def _group(origin, *ads):
     }
 
 
-def _destination(country, groups, *, active_count=None, published=146):
+def _destination(country, groups, *, active_count=None, published=146, published_total=700):
     count = sum(group["count"] for group in groups) if active_count is None else active_count
     return {
         "destination_country": country,
         "active_count": count,
         "advertio_published_count": published,
+        "advertio_published_total_count": published_total,
         "origin_groups": groups,
     }
 
@@ -106,10 +107,10 @@ async def test_default_channels_send_native_rtl_rich_messages_with_a_table():
     assert '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> <b>پشتیبانی</b></p>' in rich["html"]
     assert "نمای کلی مسیر" not in rich["html"]
     assert "<table bordered>" in rich["html"]
-    assert "<th align=\"center\">✈️ مجموع آگهی‌های فعال</th>" in rich["html"]
-    assert "<th align=\"center\">📣 آگهی‌های منتشرشده در Advertio</th>" in rich["html"]
-    assert '<td align="center"><b>1</b></td><td align="center"><b>146</b></td>' in rich["html"]
     assert "فهرست آگهی‌های فعال این مسیر شامل" not in rich["html"]
+    assert '<th align="center">آگهی‌های 🇮🇷</th>' in rich["html"]
+    assert '<th align="center">✈️ آگهی‌های Advertio</th>' in rich["html"]
+    assert '<td align="center"><b>1</b></td><td align="center"><b>700</b></td>' in rich["html"]
     assert "ربات تلگرام ↗" not in rich["html"]
     assert "<ul>" not in rich["html"]
     assert result["destinations"]["CA"]["status"] == "sent"

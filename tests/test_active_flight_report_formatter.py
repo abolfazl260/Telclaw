@@ -51,7 +51,7 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     report = _destination(ads=[_ad(1)])
     message = format_destination_report(report, today=date(2026, 11, 29))[0]
 
-    assert "15 آذر | 6 December" in message
+    assert '<td align="center">15 آذر<br/>7 روز باقی‌مانده<br/>6 Dec</td>' in message
     assert "1405" not in message and "2026" not in message
     assert "7 روز باقی‌مانده" in message
     assert "Canada 🇨🇦" in message
@@ -60,9 +60,9 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "<table bordered striped>" in message
     assert "<th>مبدأ</th>" in message
     assert "<th>مقصد</th>" in message
-    assert "<th align=\"center\">تاریخ پرواز</th>" in message
-    assert "<th align=\"center\">زمان مانده</th>" in message
-    assert "<td>1. Tehran</td><td>Toronto</td>" in message
+    assert '<th align="center">تاریخ</th>' in message
+    assert "زمان مانده" not in message
+    assert "<td>Tehran</td><td>Toronto</td>" in message
     assert "<th>جزئیات</th>" not in message
     assert "ظرفیت: 30 kg" not in message
     assert "<blockquote>" in message
@@ -81,6 +81,17 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "Advertio.net ↗" not in message
     assert "ربات تلگرام ↗" not in message
     assert "<ul>" not in message
+
+
+def test_date_cell_shows_jalali_relative_and_short_gregorian_on_separate_lines():
+    message = format_destination_report(
+        _destination(ads=[_ad(1, departure_date="2026-12-02")]),
+        today=date(2026, 12, 2),
+    )[0]
+
+    assert '<td align="center">11 آذر<br/>امروز<br/>2 Dec</td>' in message
+    assert "زمان مانده" not in message
+    assert "1. Tehran" not in message
 
 
 @pytest.mark.parametrize(
@@ -187,7 +198,7 @@ def test_ads_are_sorted_by_departure_date_before_formatting():
         _ad(3, origin_city="Mid trip", departure_date="2026-12-06"),
     ]
     message = format_destination_report(_destination(ads=advertisements))[0]
-    assert message.index("1. Early trip") < message.index("2. Mid trip") < message.index("3. Late trip")
+    assert message.index("Early trip") < message.index("Mid trip") < message.index("Late trip")
 
 
 def test_unknown_advertio_publication_count_is_shown_as_unavailable_in_table():
@@ -245,13 +256,15 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
     assert all("146" in message for message in messages)
     assert all("مبدأ: Iran 🇮🇷" in message for message in messages)
     assert all("<th>مقصد</th>" in message for message in messages)
-    assert all("<th align=\"center\">زمان مانده</th>" in message for message in messages)
+    assert all('<th align="center">تاریخ</th>' in message for message in messages)
+    assert all("زمان مانده" not in message for message in messages)
     assert all("تعداد آگهی از این مبدأ: <b>54</b>" in message for message in messages)
     assert all("بخش " in message for message in messages)
     combined = "\n".join(messages)
     for index in range(1, 55):
-        assert combined.count(f"<td>{index}. Tehran {index} ") == 1
+        assert combined.count(f"<td>Tehran {index} ") == 1
     assert "Tehran 1 " in combined and "Tehran 54 " in combined
+    assert ". Tehran " not in combined
     assert not combined.endswith("━━━━━━━━━━━━━━")
 
 

@@ -56,7 +56,7 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "1405" not in message and "2026" not in message
     assert "7 روز باقی‌مانده" in message
     assert "🇨🇦 Canada" in message
-    assert "Iran 🇮🇷" in message
+    assert "🇮🇷 Iran" in message
     assert '<h2 align="center"><b>مسیر: 🇮🇷 Iran به 🇨🇦 Canada</b></h2>' in message
     assert "گزارش آگهی‌های فعال پرواز" not in message
     assert "<h1>" not in message
@@ -258,7 +258,7 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
     assert all("700" in message for message in messages)
     assert all('<th align="center">آگهی‌های 🇮🇷</th>' in message for message in messages)
     assert all('<td align="center"><b>54</b></td><td align="center"><b>700</b></td>' in message for message in messages)
-    assert all("مبدأ: Iran 🇮🇷" in message for message in messages)
+    assert all("مبدأ: Iran" not in message for message in messages)
     assert all("<th>مقصد</th>" in message for message in messages)
     assert all('<th align="center">تاریخ</th>' in message for message in messages)
     assert all("زمان مانده" not in message for message in messages)
@@ -297,7 +297,8 @@ def test_each_group_gets_route_count_and_shared_global_advertio_total():
     assert '<th align="center">آگهی‌های 🇹🇷</th>' in messages[1]
     assert all('<th align="center">✈️ آگهی‌های Advertio</th>' in message for message in messages)
     assert all('<td align="center"><b>1</b></td><td align="center"><b>700</b></td>' in message for message in messages)
-    assert "مبدأ: Iran 🇮🇷" in messages[0]
-    assert "مبدأ: Turkey 🇹🇷" in messages[1]
+    assert '<h2 align="center"><b>مسیر: 🇮🇷 Iran به 🇨🇦 Canada</b></h2>' in messages[0]
+    assert '<h2 align="center"><b>مسیر: 🇹🇷 Turkey به 🇨🇦 Canada</b></h2>' in messages[1]
+    assert all("مبدأ:" not in message for message in messages)
     assert all("نمای کلی مسیر" not in message for message in messages)
     assert all("Advertio.net" in message and "@advertio_support" in message for message in messages)

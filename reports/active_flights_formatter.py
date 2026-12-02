@@ -176,14 +176,11 @@ def _destination_header(
     )
 
 
-def _origin_header(origin: str, count: int, part_label: str | None = None) -> str:
+def _origin_header(origin: str, part_label: str | None = None) -> str:
     label = f"📍 <b>مبدأ: {_country_label(origin)}</b>"
     if part_label:
         label += f" | {html.escape(part_label)}"
-    return (
-        f"<h3>{label}</h3>"
-        f"<p>تعداد آگهی از این مبدأ: <b>{count:,}</b></p>"
-    )
+    return f"<h3>{label}</h3>"
 
 
 def _compose_message(
@@ -228,7 +225,7 @@ def _split_origin_group(
     digits = len(str(count))
     maximum_page = "9" * digits
     reserve_label = f"بخش {maximum_page} از {maximum_page}"
-    reserved_header = _origin_header(origin, count, reserve_label)
+    reserved_header = _origin_header(origin, reserve_label)
 
     chunks: list[list[str]] = []
     current: list[str] = []
@@ -270,7 +267,7 @@ def _split_origin_group(
         )
         message = _compose_message(
             destination_header,
-            _origin_header(origin, count, part_label),
+            _origin_header(origin, part_label),
             chunk,
         )
         if (

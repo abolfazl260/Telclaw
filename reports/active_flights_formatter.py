@@ -146,14 +146,14 @@ def _message_length(value: str) -> int:
 def _destination_header(
     origin: str,
     destination: str,
-    active_count: int,
-    published_count: int | None,
+    route_active_count: int,
+    advertio_published_total_count: int | None,
 ) -> str:
-    """Render the route heading, contact block and destination statistics table."""
+    """Render the route heading, contact block and route/global statistics."""
     published = (
         "اطلاعات در دسترس نیست"
-        if published_count is None
-        else f"{published_count:,}"
+        if advertio_published_total_count is None
+        else f"{advertio_published_total_count:,}"
     )
     return (
         f'<h2 align="center"><b>مسیر: {_country_route_label(origin)} به {_country_route_label(destination)}</b></h2>'
@@ -165,11 +165,11 @@ def _destination_header(
         "</blockquote>"
         "<table bordered>"
         "<tr>"
-        '<th align="center">✈️ مجموع آگهی‌های فعال</th>'
-        '<th align="center">📣 آگهی‌های منتشرشده در Advertio</th>'
+        f'<th align="center">آگهی‌های {_country_flag(origin)}</th>'
+        '<th align="center">✈️ آگهی‌های Advertio</th>'
         "</tr>"
         "<tr>"
-        f'<td align="center"><b>{active_count:,}</b></td>'
+        f'<td align="center"><b>{route_active_count:,}</b></td>'
         f'<td align="center"><b>{published}</b></td>'
         "</tr>"
         "</table><hr/>"
@@ -313,14 +313,14 @@ def format_destination_report(
     if isinstance(active_count, bool) or not isinstance(active_count, int) or active_count < 0:
         raise ActiveFlightReportFormatError("active_count must be a non-negative integer")
 
-    published_count = destination_report.get("advertio_published_count")
-    if published_count is not None and (
-        isinstance(published_count, bool)
-        or not isinstance(published_count, int)
-        or published_count < 0
+    published_total_count = destination_report.get("advertio_published_total_count")
+    if published_total_count is not None and (
+        isinstance(published_total_count, bool)
+        or not isinstance(published_total_count, int)
+        or published_total_count < 0
     ):
         raise ActiveFlightReportFormatError(
-            "advertio_published_count must be a non-negative integer or None"
+            "advertio_published_total_count must be a non-negative integer or None"
         )
 
     groups = destination_report.get("origin_groups")
@@ -346,7 +346,7 @@ def format_destination_report(
                 "Origin group count must match its advertisement list"
             )
         total_ads += count
-        normalized_groups.append((origin, _sort_advertisements(advertisements)))
+        normalized_groups.append((origin, count, _sort_advertisements(advertisements)))
 
     if total_ads != active_count:
         raise ActiveFlightReportFormatError(
@@ -357,9 +357,9 @@ def format_destination_report(
 
     current_day = _today(today)
     messages: list[str] = []
-    for origin, advertisements in normalized_groups:
+    for origin, route_active_count, advertisements in normalized_groups:
         header = _destination_header(
-            origin, destination, active_count, published_count
+            origin, destination, route_active_count, published_total_count
         )
         messages.extend(
             _split_origin_group(
@@ -399,14 +399,14 @@ def format_origin_group_report(
     if isinstance(active_count, bool) or not isinstance(active_count, int) or active_count < 0:
         raise ActiveFlightReportFormatError("active_count must be a non-negative integer")
 
-    published_count = destination_report.get("advertio_published_count")
-    if published_count is not None and (
-        isinstance(published_count, bool)
-        or not isinstance(published_count, int)
-        or published_count < 0
+    published_total_count = destination_report.get("advertio_published_total_count")
+    if published_total_count is not None and (
+        isinstance(published_total_count, bool)
+        or not isinstance(published_total_count, int)
+        or published_total_count < 0
     ):
         raise ActiveFlightReportFormatError(
-            "advertio_published_count must be a non-negative integer or None"
+            "advertio_published_total_count must be a non-negative integer or None"
         )
 
     groups = destination_report.get("origin_groups")
@@ -436,7 +436,7 @@ def format_origin_group_report(
 
     current_day = _today(today)
     header = _destination_header(
-        origin, destination, active_count, published_count
+        origin, destination, count, published_total_count
     )
     return _split_origin_group(
         header, origin, _sort_advertisements(advertisements), current_day, max_length

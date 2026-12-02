@@ -118,6 +118,44 @@ async def test_default_channels_send_native_rtl_rich_messages_with_a_table():
 
 
 @pytest.mark.asyncio
+async def test_each_route_has_its_origin_count_and_all_routes_share_advertio_total():
+    report = {
+        "destinations": {
+            "CA": _destination(
+                "CA",
+                [_group("IR", _ad(1, "Tehran"), _ad(2, "Shiraz"))],
+                active_count=2,
+                published_total=94,
+            ),
+            "RU": _destination(
+                "RU",
+                [_group("TR", _ad(3, "Istanbul"))],
+                active_count=1,
+                published_total=94,
+            ),
+        }
+    }
+    monitor = FakeMonitor()
+
+    result = await publisher.publish_active_flight_reports(
+        monitor,
+        {"CA": "@canada_cargo", "RU": "@cargo_advertio_ru"},
+        report=report,
+        today=date(2026, 12, 1),
+    )
+
+    assert result["sent"] == 2
+    messages = {
+        payload["chat_id"]: payload["rich_message"]["html"]
+        for _, payload in monitor.calls
+    }
+    assert '<th align="center">آگهی‌های 🇮🇷</th>' in messages["@canada_cargo"]
+    assert '<td align="center"><b>2</b></td><td align="center"><b>94</b></td>' in messages["@canada_cargo"]
+    assert '<th align="center">آگهی‌های 🇹🇷</th>' in messages["@cargo_advertio_ru"]
+    assert '<td align="center"><b>1</b></td><td align="center"><b>94</b></td>' in messages["@cargo_advertio_ru"]
+
+
+@pytest.mark.asyncio
 async def test_failure_in_one_origin_group_does_not_block_other_groups_or_destinations():
     monitor = FakeMonitor(
         fail_once=lambda payload: (

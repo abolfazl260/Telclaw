@@ -153,7 +153,7 @@ def _destination_header(
     if origin:
         route = f"{_country_route_label(origin)} به {_country_route_label(destination)}"
     else:
-        route = f"مسیرهای فعال به {_country_route_label(destination)}"
+        return f"آگهی های فعال به {_country_route_label(destination)}"
     return f"آگهی های فعال مسیر {route}"
 
 

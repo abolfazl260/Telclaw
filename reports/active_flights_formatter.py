@@ -143,7 +143,12 @@ def _message_length(value: str) -> int:
     return len(value.encode("utf-16-le")) // 2
 
 
-def _destination_header(origin: str | None, destination: str) -> str:
+def _destination_header(
+    origin: str | None,
+    destination: str,
+    route_active_count: int | None = None,
+    advertio_published_total_count: int | None = None,
+) -> str:
     """Render a plain-text-sized route title without a heading element."""
     if origin:
         route = f"{_country_route_label(origin)} به {_country_route_label(destination)}"

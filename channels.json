@@ -829,7 +829,8 @@
       "name": "Poputki_transferEuropa",
       "username": "Poputki_transferEuropa",
       "country": "International",
-      "description": "Passenger cargo, luggage, flight, and international delivery coordination."
+      "description": "Passenger cargo, luggage, flight, and international delivery coordination.",
+      "enabled": false
     },
     {
       "name": "Wien 24h",
@@ -1249,13 +1250,15 @@
       "name": "taxivolg",
       "username": "taxivolg",
       "country": "International",
-      "description": "International passenger, luggage, and courier coordination."
+      "description": "International passenger, luggage, and courier coordination.",
+      "enabled": false
     },
     {
       "name": "PoputchikRFDNR",
       "username": "PoputchikRFDNR",
       "country": "International",
-      "description": "International passenger, luggage, and courier coordination."
+      "description": "International passenger, luggage, and courier coordination.",
+      "enabled": false
     },
     {
       "name": "Deutschland_Fahrt",

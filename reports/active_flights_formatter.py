@@ -95,7 +95,7 @@ def _remaining_label(departure: date, today: date) -> str:
         return "امروز"
     if days == 1:
         return "فردا"
-    return f"{days} روز باقی‌مانده"
+    return f"{days} روز مانده"
 
 
 def _ad_entry(advertisement: dict, today: date) -> tuple[str, date | None]:

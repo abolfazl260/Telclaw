@@ -52,9 +52,10 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     report = _destination(ads=[_ad(1)])
     message = format_destination_report(report, today=date(2026, 11, 29))[0]
 
-    assert '<td align="center">15 آذر<br/>7 روز باقی‌مانده<br/>6 Dec</td>' in message
+    assert '<td align="center">15 آذر<br/>7 روز مانده<br/>6 Dec</td>' in message
     assert "1405" not in message and "2026" not in message
-    assert "7 روز باقی‌مانده" in message
+    assert "7 روز مانده" in message
+    assert "7 روز باقی‌مانده" not in message
     assert "🇨🇦 Canada" in message
     assert "🇮🇷 Iran" in message
     assert '<h2 align="center"><b>مسیر: 🇮🇷 Iran به 🇨🇦 Canada</b></h2>' in message
@@ -84,6 +85,16 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "Advertio.net ↗" not in message
     assert "ربات تلگرام ↗" not in message
     assert "<ul>" not in message
+
+
+def test_remaining_days_label_uses_concise_wording():
+    message = format_destination_report(
+        _destination(ads=[_ad(1)]),
+        today=date(2026, 12, 3),
+    )[0]
+
+    assert "3 روز مانده" in message
+    assert "3 روز باقی‌مانده" not in message
 
 
 def test_date_cell_shows_jalali_relative_and_short_gregorian_on_separate_lines():

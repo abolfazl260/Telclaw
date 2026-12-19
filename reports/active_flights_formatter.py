@@ -173,7 +173,7 @@ def _part_header(part_label: str | None = None) -> str:
     """Render only the pagination marker; route countries are already in the title."""
     if not part_label:
         return ""
-    return f"<h3>{html.escape(part_label)}</h3>"
+    return html.escape(part_label)
 
 
 def _compose_message(

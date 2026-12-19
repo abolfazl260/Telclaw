@@ -143,36 +143,24 @@ def _message_length(value: str) -> int:
     return len(value.encode("utf-16-le")) // 2
 
 
-def _destination_header(
-    origin: str,
-    destination: str,
-    route_active_count: int,
-    advertio_published_total_count: int | None,
-) -> str:
-    """Render the route heading, contact block and route/global statistics."""
-    published = (
-        "اطلاعات در دسترس نیست"
-        if advertio_published_total_count is None
-        else f"{advertio_published_total_count:,}"
-    )
+def _destination_header(origin: str | None, destination: str) -> str:
+    """Render a plain-text-sized route title without a heading element."""
+    if origin:
+        route = f"{_country_route_label(origin)} به {_country_route_label(destination)}"
+    else:
+        route = f"مسیرهای فعال به {_country_route_label(destination)}"
+    return f"آگهی های فعال مسیر {route}"
+
+
+def _contact_footer() -> str:
+    """Render unbolded contact details after the advertisements table."""
     return (
-        f'<h2 align="center"><b>مسیر: {_country_route_label(origin)} به {_country_route_label(destination)}</b></h2>'
         "<blockquote>"
-        "<p><b>ℹ️ راه‌های ارتباط و پیگیری</b></p>"
-        '<p>🌐 <a href="https://advertio.net"><b>Advertio.net</b></a> · وب‌سایت</p>'
-        '<p>✈️ <a href="https://t.me/advertio_bot"><b>@advertio_bot</b></a> · ربات تلگرام</p>'
-        '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> <b>پشتیبانی</b></p>'
+        '<p>🌐 <a href="https://advertio.net">Advertio.net</a> · وب‌سایت</p>'
+        '<p>✈️ <a href="https://t.me/advertio_bot">@advertio_bot</a> · ربات تلگرام</p>'
+        '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> · پشتیبانی</p>'
+        "<p>راه ارتباطی با آگهی‌دهندگان در وب‌سایت می‌باشد.</p>"
         "</blockquote>"
-        "<table bordered>"
-        "<tr>"
-        f'<th align="center">آگهی‌های {_country_flag(origin)}</th>'
-        '<th align="center">✈️ آگهی‌های Advertio</th>'
-        "</tr>"
-        "<tr>"
-        f'<td align="center"><b>{route_active_count:,}</b></td>'
-        f'<td align="center"><b>{published}</b></td>'
-        "</tr>"
-        "</table><hr/>"
     )
 
 
@@ -197,12 +185,11 @@ def _compose_message(
     )
     table = (
         "<table bordered striped>"
-        "<caption>فهرست آگهی‌های فعال</caption>"
         + table_header
         + "".join(entries)
         + "</table>"
     )
-    return destination_header + origin_header + table
+    return destination_header + origin_header + table + _contact_footer()
 
 
 def _split_origin_group(
@@ -288,9 +275,8 @@ def format_destination_report(
 ) -> list[str]:
     """Format one destination's report into Telegram Rich Message HTML strings.
 
-    Each origin group is a separate message. Every message (including split
-    parts) repeats the route heading and contact block. The origin is stated
-    once in the route title; only a pagination marker is added when needed.
+    All origin groups for one destination are combined into one sorted table.
+    Long reports are split into messages without dropping advertisement rows.
     Empty destinations produce no message. The function performs no I/O.
     """
     if not isinstance(destination_report, dict):
@@ -353,17 +339,16 @@ def format_destination_report(
         return []
 
     current_day = _today(today)
-    messages: list[str] = []
-    for origin, route_active_count, advertisements in normalized_groups:
-        header = _destination_header(
-            origin, destination, route_active_count, published_total_count
-        )
-        messages.extend(
-            _split_origin_group(
-                header, advertisements, current_day, max_length
-            )
-        )
-    return messages
+    all_advertisements = []
+    for _, _, advertisements in normalized_groups:
+        all_advertisements.extend(advertisements)
+    all_advertisements = _sort_advertisements(all_advertisements)
+    origin_countries = {origin for origin, _, _ in normalized_groups}
+    origin = next(iter(origin_countries)) if len(origin_countries) == 1 else None
+    header = _destination_header(origin, destination)
+    return _split_origin_group(
+        header, all_advertisements, current_day, max_length
+    )
 
 
 

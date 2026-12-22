@@ -168,6 +168,7 @@ def _contact_footer() -> str:
         "</blockquote>"
     )
 
+
 def _part_header(part_label: str | None = None) -> str:
     """Render only the pagination marker; route countries are already in the title."""
     if not part_label:
@@ -270,6 +271,7 @@ def _split_origin_group(
         messages.append(message)
     return messages
 
+
 def format_destination_report(
     destination_report: dict,
     *,
@@ -332,15 +334,23 @@ def format_destination_report(
     if active_count == 0:
         return []
 
+    # Resolve the report date once so every origin group uses the same Tehran
+    # calendar day, even if formatting crosses local midnight.
+    current_day = _today(today)
     messages = []
     for group in groups:
         if group.get("advertisements"):
             messages.extend(
                 format_origin_group_report(
-                    destination_report, group, today=today, max_length=max_length
+                    destination_report,
+                    group,
+                    today=current_day,
+                    max_length=max_length,
                 )
             )
     return messages
+
+
 def format_origin_group_report(
     destination_report: dict,
     origin_group: dict,
@@ -409,6 +419,8 @@ def format_origin_group_report(
         current_day,
         max_length,
     )
+
+
 def format_active_flight_reports(
     report: dict,
     *,

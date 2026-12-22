@@ -100,6 +100,19 @@ async def publish_active_flight_reports(
                 result["failed"] += 1
                 continue
 
+            report_country_code = str(
+                destination_report.get("destination_country") or ""
+            ).strip().upper()
+            if report_country_code != report_country:
+                error = (
+                    f"{report_country}: destination key does not match "
+                    f"destination_country ({report_country_code or 'missing'})"
+                )
+                destination_result["failed"] += 1
+                destination_result.setdefault("errors", []).append(error)
+                result["failed"] += 1
+                continue
+
             origin_groups = destination_report.get("origin_groups")
             if not isinstance(origin_groups, list):
                 error = f"{report_country}: origin_groups must be a list"

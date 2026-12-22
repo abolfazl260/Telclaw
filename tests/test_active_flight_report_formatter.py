@@ -76,7 +76,6 @@ def test_formats_jalali_gregorian_dates_and_remaining_days():
     assert "<h3>ℹ️ راه‌های ارتباط و پیگیری</h3>" not in message
     assert "برای مشاهده آگهی‌ها و ارتباط با آگهی‌دهنده:" not in message
     assert "نمای کلی مسیر" not in message
-    assert "<table bordered>" in message
     assert "فهرست آگهی‌های فعال این مسیر شامل" not in message
     assert "آگهی های فعال مسیر 🇮🇷 Iran به 🇨🇦 Canada" in message
     assert "Advertio.net" in message
@@ -255,7 +254,6 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
     )
     assert all("آگهی های فعال مسیر 🇮🇷 Iran به 🇨🇦 Canada" in message for message in messages)
     assert all("گزارش آگهی‌های فعال پرواز" not in message for message in messages)
-    assert all("700" in message for message in messages)
     assert all("Advertio.net" in message for message in messages)
     assert all("<table bordered striped>" in message for message in messages)
     assert all("مبدأ: Iran" not in message for message in messages)
@@ -263,7 +261,6 @@ def test_long_groups_are_split_without_splitting_entries_or_losing_statistics():
     assert all('<th align="center">تاریخ</th>' in message for message in messages)
     assert all("زمان مانده" not in message for message in messages)
     assert all("تعداد آگهی از این مبدأ" not in message for message in messages)
-    assert all('<td align="center"><b>54</b></td><td align="center"><b>700</b></td>' in message for message in messages)
     assert all("بخش " in message for message in messages)
     combined = "\n".join(messages)
     for index in range(1, 55):

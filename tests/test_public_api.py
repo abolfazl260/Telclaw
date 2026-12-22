@@ -40,7 +40,10 @@ async def test_create_message_returns_created_response(api_client, monkeypatch):
 
     monkeypatch.setattr(public_api, "MessageService", FakeMessageService)
 
-    response = await api_client.post("/api/v1/messages", json=valid_payload())
+    response = await api_client.post(
+        "/api/v1/messages",
+        json=valid_payload(sender_id=123456789, sender_username="@cargo_user"),
+    )
 
     assert response.status == 201
     assert await response.json() == {
@@ -53,7 +56,27 @@ async def test_create_message_returns_created_response(api_client, monkeypatch):
         "message_id": 84021,
         "date_str": "2026-12-22T10:30:00+00:00",
         "text": "Cargo from Tehran to Toronto.",
+        "sender_id": 123456789,
+        "sender_username": "cargo_user",
     }
+
+
+@pytest.mark.asyncio
+async def test_contact_fields_are_optional(api_client, monkeypatch):
+    saved = {}
+
+    class FakeMessageService:
+        def save_external_message(self, **message):
+            saved.update(message)
+            return True
+
+    monkeypatch.setattr(public_api, "MessageService", FakeMessageService)
+
+    response = await api_client.post("/api/v1/messages", json=valid_payload())
+
+    assert response.status == 201
+    assert saved["sender_id"] is None
+    assert saved["sender_username"] is None
 
 
 @pytest.mark.asyncio
@@ -86,6 +109,12 @@ async def test_duplicate_returns_success_without_creating_again(api_client, monk
         {"date": "2026-12-22T10:30:00"},
         {"text": ""},
         {"text": None},
+        {"sender_id": 0},
+        {"sender_id": True},
+        {"sender_id": "123456789"},
+        {"sender_username": 123},
+        {"sender_username": "@ab"},
+        {"sender_username": "bad username"},
     ],
 )
 async def test_invalid_fields_return_bad_request(api_client, override):

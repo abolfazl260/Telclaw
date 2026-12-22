@@ -5,6 +5,7 @@ appropriate network boundary or reverse-proxy policy when exposure is a concern.
 """
 
 import logging
+import re
 from datetime import datetime
 
 from aiohttp import web
@@ -16,6 +17,8 @@ logger = logging.getLogger(__name__)
 MAX_TEXT_LENGTH = 100_000
 MAX_CHANNEL_LENGTH = 128
 MAX_DATE_LENGTH = 64
+MAX_SENDER_USERNAME_LENGTH = 32
+SENDER_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{5,32}$")
 
 
 def _validate_payload(payload):
@@ -49,11 +52,29 @@ def _validate_payload(payload):
     if len(message_text) > MAX_TEXT_LENGTH:
         raise ValueError(f"text must be at most {MAX_TEXT_LENGTH} characters")
 
+    sender_id = payload.get("sender_id")
+    if sender_id is not None:
+        if isinstance(sender_id, bool) or not isinstance(sender_id, int) or sender_id <= 0:
+            raise ValueError("sender_id must be a positive integer when provided")
+
+    sender_username = payload.get("sender_username")
+    if sender_username is not None:
+        if not isinstance(sender_username, str):
+            raise ValueError("sender_username must be a string when provided")
+        sender_username = sender_username.strip().lstrip("@")
+        if not sender_username:
+            sender_username = None
+        elif (len(sender_username) > MAX_SENDER_USERNAME_LENGTH
+              or not SENDER_USERNAME_RE.fullmatch(sender_username)):
+            raise ValueError("sender_username must be a valid Telegram username (5-32 letters, digits, or underscores)")
+
     return {
         "channel_username": channel_username,
         "message_id": message_id,
         "date_str": parsed_date.isoformat(),
         "text": message_text,
+        "sender_id": sender_id,
+        "sender_username": sender_username,
     }
 
 

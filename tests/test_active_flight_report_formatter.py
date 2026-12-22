@@ -317,15 +317,15 @@ def test_destination_report_resolves_tehran_report_date_only_once(monkeypatch):
     report["active_count"] = 2
     calls = []
 
-    def changing_report_day(_value):
-        calls.append(len(calls))
-        # If the formatter resolves the date per origin, the second group
-        # would observe a different calendar date.
-        return date(2026, 12, 1) if len(calls) == 1 else date(2026, 12, 2)
+    def changing_report_day(value):
+        if value is None:
+            calls.append(value)
+            return date(2026, 12, 1)
+        return value
 
     monkeypatch.setattr(formatter, "_today", changing_report_day)
 
     messages = formatter.format_destination_report(report)
 
     assert len(messages) == 2
-    assert calls == [0]
+    assert calls == [None]

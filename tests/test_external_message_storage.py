@@ -11,7 +11,7 @@ from storage.message_repository import MessageRepository
 
 
 @pytest.fixture
- def external_message_service(tmp_path, monkeypatch):
+def external_message_service(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_NAME", str(tmp_path / "external-messages.sqlite3"))
     monkeypatch.setattr(config, "QUEUE_PROCESSING_TIMEOUT_SECONDS", 3600)
     database.initialize_db()
@@ -168,9 +168,13 @@ def test_external_ingestion_requires_no_schema_migration_or_identity_rebuild(
             ("partner_feed_schema", 84025),
         ).fetchone()
         assert row is not None
-        database.save_category_record(row["id"], "transferlist", {})
+        internal_message_id = row["id"]
+
+    # Category tables continue to reference the stable internal messages.id.
+    database.save_category_record(internal_message_id, "transferlist", {})
+    with closing(database.get_connection()) as conn:
         category_row = conn.execute(
             "SELECT processed_message_id FROM transferlist WHERE processed_message_id=?",
-            (row["id"],),
+            (internal_message_id,),
         ).fetchone()
-        assert category_row["processed_message_id"] == row["id"]
+    assert category_row["processed_message_id"] == internal_message_id

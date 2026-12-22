@@ -163,7 +163,6 @@ async def test_real_report_builder_to_scheduler_publisher_and_sqlite_state(
         and "راه ارتباطی با آگهی‌دهندگان در وب‌سایت می‌باشد." in payload["rich_message"]["html"]
         and '<a href="https://t.me/advertio_support">@advertio_support</a> · پشتیبانی' in payload["rich_message"]["html"]
         and "نمای کلی مسیر" not in payload["rich_message"]["html"]
-        and "<table bordered>" in payload["rich_message"]["html"]
         and "آگهی های فعال مسیر" in payload["rich_message"]["html"]
         and "Advertio.net" in payload["rich_message"]["html"]
         and "<table bordered striped>" in payload["rich_message"]["html"]

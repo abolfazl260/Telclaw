@@ -295,3 +295,110 @@ async def test_empty_channel_mapping_does_not_build_or_send(monkeypatch):
 def test_invalid_destination_country_is_rejected():
     with pytest.raises(ValueError, match="Invalid destination country code"):
         publisher._normalize_destination_channels({"Canada": "@canada_cargo"})
+
+
+
+@pytest.mark.asyncio
+async def test_failed_page_does_not_block_later_pages_or_origin_groups():
+    large_group = _group(
+        "IR",
+        *(_ad(index, f"Tehran-{index:03d}") for index in range(1, 102)),
+    )
+    following_group = _group("TR", _ad(102, "Istanbul"))
+    report = {
+        "destinations": {
+            "CA": _destination(
+                "CA",
+                [large_group, following_group],
+                active_count=102,
+            )
+        }
+    }
+    monitor = FakeMonitor(
+        fail_once=lambda payload: (
+            payload["chat_id"] == "@canada_cargo"
+            and "Tehran-001" in payload["rich_message"]["html"]
+        )
+    )
+
+    result = await publisher.publish_active_flight_reports(
+        monitor,
+        {"CA": "@canada_cargo"},
+        report=report,
+        today=date(2026, 12, 1),
+    )
+
+    assert result["sent"] == 2
+    assert result["failed"] == 1
+    assert len(monitor.calls) == 3
+
+    first, second, third = [
+        payload["rich_message"]["html"] for _, payload in monitor.calls
+    ]
+    assert "بخش 1 از 2" in first
+    assert "بخش 2 از 2" in second
+    assert "آگهی های فعال مسیر 🇮🇷 Iran به 🇨🇦 Canada" in first
+    assert "آگهی های فعال مسیر 🇮🇷 Iran به 🇨🇦 Canada" in second
+    assert "آگهی های فعال مسیر 🇹🇷 Turkey به 🇨🇦 Canada" in third
+    assert "<h2" not in first + second + third
+
+    combined = "\\n".join((first, second, third))
+    for index in range(1, 103):
+        city = "Istanbul" if index == 102 else f"Tehran-{index:03d}"
+        assert combined.count(f"<td>{city}</td>") == 1
+
+    destination = result["destinations"]["CA"]
+    assert destination["status"] == "partial"
+    assert destination["messages_total"] == 3
+    assert destination["sent"] == 2
+    assert destination["failed"] == 1
+    assert destination["groups"][0]["messages_total"] == 2
+    assert destination["groups"][0]["sent"] == 1
+    assert destination["groups"][0]["failed"] == 1
+    assert destination["groups"][1]["sent"] == 1
+
+
+@pytest.mark.asyncio
+async def test_destination_key_mismatch_is_rejected_without_sending_to_wrong_channel():
+    monitor = FakeMonitor()
+    report = {
+        "destinations": {
+            "CA": _destination(
+                "DE",
+                [_group("IR", _ad(1, "Tehran"))],
+            )
+        }
+    }
+
+    result = await publisher.publish_active_flight_reports(
+        monitor,
+        {"CA": "@canada_cargo"},
+        report=report,
+        today=date(2026, 12, 1),
+    )
+
+    assert monitor.calls == []
+    assert result["sent"] == 0
+    assert result["failed"] == 1
+    assert result["destinations"]["CA"]["status"] == "failed"
+    assert "destination key does not match" in result["destinations"]["CA"]["errors"][0]
+
+
+@pytest.mark.asyncio
+async def test_publisher_resolves_one_report_date_for_all_origin_groups(monkeypatch):
+    calls = []
+
+    def resolve(value):
+        calls.append(value)
+        return date(2026, 12, 1)
+
+    monkeypatch.setattr(publisher, "resolve_report_date", resolve)
+    monitor = FakeMonitor()
+
+    await publisher.publish_active_flight_reports(
+        monitor,
+        {"CA": "@canada_cargo"},
+        report=_report(),
+    )
+
+    assert calls == [None]

@@ -7,7 +7,7 @@ import re
 from collections.abc import Mapping
 
 from reports.active_flights import build_active_flight_reports
-from reports.active_flights_formatter import format_origin_group_report
+from reports.active_flights_formatter import format_origin_group_report, resolve_report_date
 from reports.active_flights_settings import DEFAULT_DESTINATION_CHANNELS
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ async def publish_active_flight_reports(
     report=None,
     today=None,
 ):
-    """Publish one independent active-advertisement report per origin group."""
+    """Publish one independently formatted message group per origin route."""
     if not callable(getattr(monitor, "_api", None)):
         raise TypeError("monitor must provide the TelegramMonitor _api method")
 
@@ -65,6 +65,9 @@ async def publish_active_flight_reports(
         )
     if not isinstance(report, dict) or not isinstance(report.get("destinations"), dict):
         raise TypeError("report must contain a destinations dictionary")
+
+    # Resolve once for the whole publication so groups share one calendar day.
+    report_day = resolve_report_date(today)
 
     for destination, channel in channels.items():
         destination_result = {
@@ -97,6 +100,19 @@ async def publish_active_flight_reports(
                 result["failed"] += 1
                 continue
 
+            report_country_code = str(
+                destination_report.get("destination_country") or ""
+            ).strip().upper()
+            if report_country_code != report_country:
+                error = (
+                    f"{report_country}: destination key does not match "
+                    f"destination_country ({report_country_code or 'missing'})"
+                )
+                destination_result["failed"] += 1
+                destination_result.setdefault("errors", []).append(error)
+                result["failed"] += 1
+                continue
+
             origin_groups = destination_report.get("origin_groups")
             if not isinstance(origin_groups, list):
                 error = f"{report_country}: origin_groups must be a list"
@@ -106,13 +122,13 @@ async def publish_active_flight_reports(
                 continue
 
             for origin_group in origin_groups:
-                origin_country = (
+                origin = (
                     str(origin_group.get("origin_country") or "").strip().upper()
                     if isinstance(origin_group, dict) else "UNKNOWN"
                 )
                 group_result = {
                     "destination_country": report_country,
-                    "origin_country": origin_country,
+                    "origin_country": origin,
                     "messages_total": 0,
                     "sent": 0,
                     "failed": 0,
@@ -121,7 +137,9 @@ async def publish_active_flight_reports(
 
                 try:
                     messages = format_origin_group_report(
-                        destination_report, origin_group, today=today
+                        destination_report,
+                        origin_group,
+                        today=report_day,
                     )
                 except Exception as exc:
                     error = _safe_error(monitor, exc)
@@ -129,12 +147,12 @@ async def publish_active_flight_reports(
                     group_result["error"] = error
                     destination_result["failed"] += 1
                     destination_result.setdefault("errors", []).append(
-                        f"{report_country}/{origin_country}: {error}"
+                        f"{report_country}/{origin}: {error}"
                     )
                     result["failed"] += 1
                     logger.warning(
                         "[ACTIVE FLIGHT REPORT] formatting failed destination=%s origin=%s: %s",
-                        report_country, origin_country, error,
+                        report_country, origin, error,
                     )
                     continue
 
@@ -159,7 +177,7 @@ async def publish_active_flight_reports(
                         result["failed"] += 1
                         logger.warning(
                             "[ACTIVE FLIGHT REPORT] send failed destination=%s origin=%s part=%s/%s: %s",
-                            report_country, origin_country, part, len(messages), error,
+                            report_country, origin, part, len(messages), error,
                         )
                         continue
 

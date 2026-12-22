@@ -127,7 +127,7 @@ def _session(request):
 async def _security(request, handler):
     request["csp_nonce"] = secrets.token_urlsafe(16)
     try:
-        if request.path != "/login":
+        if request.path not in {"/login", "/api/v1/messages"}:
             session = _session(request)
             if not session:
                 raise web.HTTPUnauthorized(text="Open a new back-office link from the Telegram bot")
@@ -2973,6 +2973,8 @@ def create_app(console_ui=None, message_manager=None):
                     web.post("/rule/resend", resend_selected),
                     web.post("/retry", retry_delivery), web.post("/target/check", check_target),
                     web.post("/logout", logout)])
+    from public_api import install as install_public_api
+    install_public_api(app)
     from backoffice_message_manager import install as install_message_manager
     install_message_manager(app, message_manager)
     from backoffice_channel_mirror import install as install_channel_mirror

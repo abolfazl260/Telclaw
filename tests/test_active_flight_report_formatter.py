@@ -302,3 +302,30 @@ def test_each_group_gets_route_count_and_shared_global_advertio_total():
     assert all("مبدأ:" not in message for message in messages)
     assert all("نمای کلی مسیر" not in message for message in messages)
     assert all("Advertio.net" in message and "@advertio_support" in message for message in messages)
+
+
+
+def test_destination_report_resolves_tehran_report_date_only_once(monkeypatch):
+    from reports import active_flights_formatter as formatter
+
+    report = _destination(ads=[_ad(1)], origin="IR")
+    report["origin_groups"].append({
+        "origin_country": "TR",
+        "count": 1,
+        "advertisements": [_ad(2, origin_city="Istanbul")],
+    })
+    report["active_count"] = 2
+    calls = []
+
+    def changing_report_day(_value):
+        calls.append(len(calls))
+        # If the formatter resolves the date per origin, the second group
+        # would observe a different calendar date.
+        return date(2026, 12, 1) if len(calls) == 1 else date(2026, 12, 2)
+
+    monkeypatch.setattr(formatter, "_today", changing_report_day)
+
+    messages = formatter.format_destination_report(report)
+
+    assert len(messages) == 2
+    assert calls == [0]

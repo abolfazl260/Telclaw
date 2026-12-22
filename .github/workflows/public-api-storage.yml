@@ -1,0 +1,44 @@
+name: Public API storage tests
+
+on:
+  push:
+    paths:
+      - "tests/test_external_message_storage.py"
+      - "services/message_service.py"
+      - "storage/**"
+      - "config.py"
+      - "requirements.txt"
+      - "requirements-mcp.txt"
+      - ".github/workflows/public-api-storage.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-api-storage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-api-storage:
+    name: Verify external message storage
+    runs-on: ubuntu-24.04
+    env:
+      TELEGRAM_API_ID: "12345"
+      TELEGRAM_API_HASH: ci-placeholder
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-mcp.txt pytest pytest-asyncio
+
+      - name: Run external message storage tests
+        run: python -m pytest -q tests/test_external_message_storage.py

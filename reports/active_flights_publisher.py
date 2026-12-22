@@ -7,7 +7,7 @@ import re
 from collections.abc import Mapping
 
 from reports.active_flights import build_active_flight_reports
-from reports.active_flights_formatter import format_destination_report
+from reports.active_flights_formatter import format_origin_group_report
 from reports.active_flights_settings import DEFAULT_DESTINATION_CHANNELS
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ async def publish_active_flight_reports(
     report=None,
     today=None,
 ):
-    """Publish one combined active-advertisement table per destination."""
+    """Publish one independent active-advertisement report per origin group."""
     if not callable(getattr(monitor, "_api", None)):
         raise TypeError("monitor must provide the TelegramMonitor _api method")
 
@@ -105,61 +105,67 @@ async def publish_active_flight_reports(
                 result["failed"] += 1
                 continue
 
-            destination_result["groups"].extend(
-                {
+            for origin_group in origin_groups:
+                origin_country = (
+                    str(origin_group.get("origin_country") or "").strip().upper()
+                    if isinstance(origin_group, dict) else "UNKNOWN"
+                )
+                group_result = {
                     "destination_country": report_country,
-                    "origin_country": (
-                        str(group.get("origin_country") or "").strip().upper()
-                        if isinstance(group, dict) else "UNKNOWN"
-                    ),
+                    "origin_country": origin_country,
                     "messages_total": 0,
                     "sent": 0,
                     "failed": 0,
                 }
-                for group in origin_groups
-            )
+                destination_result["groups"].append(group_result)
 
-            try:
-                messages = format_destination_report(
-                    destination_report, today=today
-                )
-            except Exception as exc:
-                error = _safe_error(monitor, exc)
-                destination_result["failed"] += 1
-                destination_result.setdefault("errors", []).append(
-                    f"{report_country}: {error}"
-                )
-                result["failed"] += 1
-                logger.warning(
-                    "[ACTIVE FLIGHT REPORT] formatting failed destination=%s: %s",
-                    report_country, error,
-                )
-                continue
-
-            destination_result["messages_total"] += len(messages)
-            for part, message in enumerate(messages, 1):
-                payload = {
-                    "chat_id": channel,
-                    "rich_message": {
-                        "html": message,
-                        "is_rtl": True,
-                        "skip_entity_detection": False,
-                    },
-                }
                 try:
-                    await monitor._api("sendRichMessage", payload)
+                    messages = format_origin_group_report(
+                        destination_report, origin_group, today=today
+                    )
                 except Exception as exc:
                     error = _safe_error(monitor, exc)
+                    group_result["failed"] += 1
+                    group_result["error"] = error
                     destination_result["failed"] += 1
+                    destination_result.setdefault("errors", []).append(
+                        f"{report_country}/{origin_country}: {error}"
+                    )
                     result["failed"] += 1
                     logger.warning(
-                        "[ACTIVE FLIGHT REPORT] send failed destination=%s part=%s/%s: %s",
-                        report_country, part, len(messages), error,
+                        "[ACTIVE FLIGHT REPORT] formatting failed destination=%s origin=%s: %s",
+                        report_country, origin_country, error,
                     )
                     continue
 
-                destination_result["sent"] += 1
-                result["sent"] += 1
+                group_result["messages_total"] = len(messages)
+                destination_result["messages_total"] += len(messages)
+                for part, message in enumerate(messages, 1):
+                    payload = {
+                        "chat_id": channel,
+                        "rich_message": {
+                            "html": message,
+                            "is_rtl": True,
+                            "skip_entity_detection": False,
+                        },
+                    }
+                    try:
+                        await monitor._api("sendRichMessage", payload)
+                    except Exception as exc:
+                        error = _safe_error(monitor, exc)
+                        group_result["failed"] += 1
+                        group_result["error"] = error
+                        destination_result["failed"] += 1
+                        result["failed"] += 1
+                        logger.warning(
+                            "[ACTIVE FLIGHT REPORT] send failed destination=%s origin=%s part=%s/%s: %s",
+                            report_country, origin_country, part, len(messages), error,
+                        )
+                        continue
+
+                    group_result["sent"] += 1
+                    destination_result["sent"] += 1
+                    result["sent"] += 1
 
         if destination_result["failed"]:
             destination_result["status"] = (

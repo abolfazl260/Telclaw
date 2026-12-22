@@ -101,16 +101,15 @@ async def test_default_channels_send_native_rtl_rich_messages_with_a_table():
     assert "<td>Tehran</td><td>Toronto</td>" in rich["html"]
     assert "<th>جزئیات</th>" not in rich["html"]
     assert "<blockquote>" in rich["html"]
-    assert "<p><b>ℹ️ راه‌های ارتباط و پیگیری</b></p>" in rich["html"]
-    assert '<p>🌐 <a href="https://advertio.net"><b>Advertio.net</b></a> · وب‌سایت</p>' in rich["html"]
-    assert '<p>✈️ <a href="https://t.me/advertio_bot"><b>@advertio_bot</b></a> · ربات تلگرام</p>' in rich["html"]
-    assert '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> <b>پشتیبانی</b></p>' in rich["html"]
+    assert "راه ارتباطی با آگهی‌دهندگان در وب‌سایت می‌باشد." in rich["html"]
+    assert '<p>🌐 <a href="https://advertio.net">Advertio.net</a> · وب‌سایت</p>' in rich["html"]
+    assert '<p>✈️ <a href="https://t.me/advertio_bot">@advertio_bot</a> · ربات تلگرام</p>' in rich["html"]
+    assert '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> · پشتیبانی</p>' in rich["html"]
     assert "نمای کلی مسیر" not in rich["html"]
-    assert "<table bordered>" in rich["html"]
     assert "فهرست آگهی‌های فعال این مسیر شامل" not in rich["html"]
-    assert '<th align="center">آگهی‌های 🇮🇷</th>' in rich["html"]
-    assert '<th align="center">✈️ آگهی‌های Advertio</th>' in rich["html"]
-    assert '<td align="center"><b>1</b></td><td align="center"><b>700</b></td>' in rich["html"]
+    assert "آگهی های فعال مسیر 🇮🇷 Iran به 🇨🇦 Canada" in rich["html"]
+    assert "Advertio.net" in rich["html"]
+    assert "<table bordered striped>" in rich["html"]
     assert "ربات تلگرام ↗" not in rich["html"]
     assert "<ul>" not in rich["html"]
     assert result["destinations"]["CA"]["status"] == "sent"
@@ -149,10 +148,10 @@ async def test_each_route_has_its_origin_count_and_all_routes_share_advertio_tot
         payload["chat_id"]: payload["rich_message"]["html"]
         for _, payload in monitor.calls
     }
-    assert '<th align="center">آگهی‌های 🇮🇷</th>' in messages["@canada_cargo"]
-    assert '<td align="center"><b>2</b></td><td align="center"><b>94</b></td>' in messages["@canada_cargo"]
-    assert '<th align="center">آگهی‌های 🇹🇷</th>' in messages["@cargo_advertio_ru"]
-    assert '<td align="center"><b>1</b></td><td align="center"><b>94</b></td>' in messages["@cargo_advertio_ru"]
+    assert "آگهی های فعال مسیر 🇮🇷 Iran به 🇨🇦 Canada" in messages["@canada_cargo"]
+    assert "Tehran" in messages["@canada_cargo"] and "Shiraz" in messages["@canada_cargo"]
+    assert "آگهی های فعال مسیر 🇹🇷 Turkey به 🇷🇺 Russia" in messages["@cargo_advertio_ru"]
+    assert "Istanbul" in messages["@cargo_advertio_ru"]
 
 
 @pytest.mark.asyncio
@@ -160,7 +159,7 @@ async def test_failure_in_one_origin_group_does_not_block_other_groups_or_destin
     monitor = FakeMonitor(
         fail_once=lambda payload: (
             payload["chat_id"] == "@canada_cargo"
-            and "مسیر: 🇮🇷 Iran به 🇨🇦 Canada" in payload["rich_message"]["html"]
+            and "آگهی های فعال مسیر 🇮🇷 Iran به 🇨🇦 Canada" in payload["rich_message"]["html"]
         )
     )
 

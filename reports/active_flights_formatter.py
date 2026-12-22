@@ -344,16 +344,17 @@ def format_destination_report(
         return []
 
     current_day = _today(today)
-    all_advertisements = []
-    for _, _, advertisements in normalized_groups:
-        all_advertisements.extend(advertisements)
-    all_advertisements = _sort_advertisements(all_advertisements)
-    origin_countries = {origin for origin, _, _ in normalized_groups}
-    origin = next(iter(origin_countries)) if len(origin_countries) == 1 else None
-    header = _destination_header(origin, destination)
-    return _split_origin_group(
-        header, all_advertisements, current_day, max_length
-    )
+    messages: list[str] = []
+    # Keep each origin as an independent report. This preserves route identity
+    # and lets the publisher isolate formatting/sending failures per origin.
+    for origin, _, advertisements in normalized_groups:
+        header = _destination_header(origin, destination)
+        messages.extend(
+            _split_origin_group(
+                header, advertisements, current_day, max_length
+            )
+        )
+    return messages
 
 
 

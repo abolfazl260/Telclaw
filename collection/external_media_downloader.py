@@ -102,10 +102,11 @@ def download_external_photos(channel_username, message_id, media_items):
                 content_length = response.headers.get("Content-Length")
                 if content_length:
                     try:
-                        if int(content_length) > MAX_EXTERNAL_MEDIA_SIZE:
-                            raise ExternalMediaError("Photo exceeds the 8 MB media limit")
+                        declared_size = int(content_length)
                     except ValueError as exc:
                         raise ExternalMediaError("Media host returned an invalid content length") from exc
+                    if declared_size > MAX_EXTERNAL_MEDIA_SIZE:
+                        raise ExternalMediaError("Photo exceeds the 8 MB media limit")
 
                 temp_path = media_dir / f".{message_id}_{uuid.uuid4().hex}.part"
                 total = 0

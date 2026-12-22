@@ -283,16 +283,13 @@ def format_destination_report(
     today: date | datetime | None = None,
     max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> list[str]:
-    """Format one destination's report into Telegram Rich Message HTML strings.
+    """Format each origin group as an independent Rich Message report.
 
-    All origin groups for one destination are combined into one sorted table.
-    Long reports are split into messages without dropping advertisement rows.
+    Long groups are split into messages without dropping advertisement rows.
     Empty destinations produce no message. The function performs no I/O.
     """
     if not isinstance(destination_report, dict):
         raise TypeError("destination_report must be a dictionary")
-    if not isinstance(origin_group, dict):
-        raise ActiveFlightReportFormatError("origin_group must be a dictionary")
     if isinstance(max_length, bool) or not isinstance(max_length, int):
         raise TypeError("max_length must be an integer")
     if not 1 <= max_length <= MAX_RICH_MESSAGE_LENGTH:
@@ -379,6 +376,8 @@ def format_origin_group_report(
     """
     if not isinstance(destination_report, dict):
         raise TypeError("destination_report must be a dictionary")
+    if not isinstance(origin_group, dict):
+        raise ActiveFlightReportFormatError("origin_group must be a dictionary")
     if isinstance(max_length, bool) or not isinstance(max_length, int):
         raise TypeError("max_length must be an integer")
     if not 1 <= max_length <= MAX_RICH_MESSAGE_LENGTH:

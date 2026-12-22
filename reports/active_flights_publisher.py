@@ -154,7 +154,7 @@ async def publish_active_flight_reports(
                     except Exception as exc:
                         error = _safe_error(monitor, exc)
                         group_result["failed"] += 1
-                        group_result.setdefault("errors", []).append(error)
+                        group_result["error"] = error
                         destination_result["failed"] += 1
                         result["failed"] += 1
                         logger.warning(

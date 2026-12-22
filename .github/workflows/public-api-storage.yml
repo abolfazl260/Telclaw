@@ -14,6 +14,19 @@ on:
       - "requirements.txt"
       - "requirements-mcp.txt"
       - ".github/workflows/public-api-storage.yml"
+  pull_request:
+    paths:
+      - "tests/test_external_message_storage.py"
+      - "tests/test_public_api.py"
+      - "public_api.py"
+      - "backoffice_web.py"
+      - "docs/PUBLIC_API.md"
+      - "services/message_service.py"
+      - "storage/**"
+      - "config.py"
+      - "requirements.txt"
+      - "requirements-mcp.txt"
+      - ".github/workflows/public-api-storage.yml"
   workflow_dispatch:
 
 permissions:

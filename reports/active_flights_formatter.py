@@ -158,16 +158,15 @@ def _destination_header(
 
 
 def _contact_footer() -> str:
-    """Render unbolded contact details after the advertisements table."""
+    """Render the standard contact section."""
     return (
         "<blockquote>"
-        '<p>🌐 <a href="https://advertio.net">Advertio.net</a> · وب‌سایت</p>'
-        '<p>✈️ <a href="https://t.me/advertio_bot">@advertio_bot</a> · ربات تلگرام</p>'
-        '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> · پشتیبانی</p>'
-        "<p>راه ارتباطی با آگهی‌دهندگان در وب‌سایت می‌باشد.</p>"
+        "<p><b>ℹ️ راه‌های ارتباط و پیگیری</b></p>"
+        '<p>🌐 <a href="https://advertio.net"><b>Advertio.net</b></a> · وب‌سایت</p>'
+        '<p>✈️ <a href="https://t.me/advertio_bot"><b>@advertio_bot</b></a> · ربات تلگرام</p>'
+        '<p>🎧 <a href="https://t.me/advertio_support">@advertio_support</a> <b>پشتیبانی</b></p>'
         "</blockquote>"
     )
-
 
 def _part_header(part_label: str | None = None) -> str:
     """Render only the pagination marker; route countries are already in the title."""
@@ -179,6 +178,7 @@ def _part_header(part_label: str | None = None) -> str:
 def _compose_message(
     destination_header: str,
     origin_header: str,
+    statistics: str,
     entries: list[str],
 ) -> str:
     table_header = (
@@ -194,83 +194,81 @@ def _compose_message(
         + "".join(entries)
         + "</table>"
     )
-    return destination_header + origin_header + table + _contact_footer()
+    return destination_header + origin_header + statistics + table + _contact_footer()
 
+
+def _statistics_table(origin: str, count: int, published_total: int | None) -> str:
+    published = (
+        str(published_total)
+        if published_total is not None
+        else "اطلاعات در دسترس نیست"
+    )
+    return (
+        "<table bordered>"
+        "<tr>"
+        f'<th align="center">آگهی‌های {_country_flag(origin)}</th>'
+        '<th align="center">✈️ آگهی‌های Advertio</th>'
+        "</tr><tr>"
+        f'<td align="center"><b>{count}</b></td>'
+        f'<td align="center"><b>{html.escape(published)}</b></td>'
+        "</tr></table>"
+    )
 
 def _split_origin_group(
     destination_header: str,
+    origin_header: str,
+    statistics: str,
     advertisements: list[dict],
     today: date,
     max_length: int,
 ) -> list[str]:
-    count = len(advertisements)
-    entries = [
-        _ad_entry(advertisement, today)[0]
-        for advertisement in advertisements
-    ]
+    entries = [_ad_entry(advertisement, today)[0] for advertisement in advertisements]
     if not entries:
         return []
 
-    # Reserve room for the largest possible page marker before packing. This
-    # lets the final page labels be added without ever splitting an ad entry.
-    digits = len(str(count))
-    maximum_page = "9" * digits
-    reserve_label = f"بخش {maximum_page} از {maximum_page}"
-    reserved_header = _part_header(reserve_label)
-
+    digits = len(str(len(entries)))
+    reserve_label = _part_header(f"بخش {'9' * digits} از {'9' * digits}")
     chunks: list[list[str]] = []
     current: list[str] = []
     for entry in entries:
         proposed = current + [entry]
-        candidate = _compose_message(destination_header, reserved_header, proposed)
+        candidate = _compose_message(destination_header, reserve_label, statistics, proposed)
         if current and (
             _message_length(candidate) > max_length
             or len(proposed) > MAX_RICH_MESSAGE_ROWS
         ):
             chunks.append(current)
             current = [entry]
-            single = _compose_message(destination_header, reserved_header, current)
-            if (
-                _message_length(single) > max_length
-                or len(current) > MAX_RICH_MESSAGE_ROWS
-            ):
+            single = _compose_message(destination_header, reserve_label, statistics, current)
+            if _message_length(single) > max_length:
                 raise ActiveFlightReportFormatError(
                     "A single advertisement exceeds the Telegram message limit"
                 )
         else:
             current = proposed
-            if len(current) == 1 and (
-                _message_length(candidate) > max_length
-                or len(current) > MAX_RICH_MESSAGE_ROWS
-            ):
+            if len(current) == 1 and _message_length(candidate) > max_length:
                 raise ActiveFlightReportFormatError(
                     "A single advertisement exceeds the Telegram message limit"
                 )
     if current:
         chunks.append(current)
 
-    total_parts = len(chunks)
     messages = []
+    total_parts = len(chunks)
     for part_number, chunk in enumerate(chunks, 1):
-        part_label = (
-            f"بخش {part_number} از {total_parts}"
-            if total_parts > 1 else None
-        )
+        part_label = f"بخش {part_number} از {total_parts}" if total_parts > 1 else None
         message = _compose_message(
             destination_header,
             _part_header(part_label),
+            statistics,
             chunk,
         )
-        if (
-            _message_length(message) > max_length
-            or len(chunk) > MAX_RICH_MESSAGE_ROWS
-        ):
+        if _message_length(message) > max_length or len(chunk) > MAX_RICH_MESSAGE_ROWS:
             raise ActiveFlightReportFormatError(
                 "Formatted message exceeds the configured Telegram limit"
             )
         messages.append(message)
     return messages
-
 
 def format_destination_report(
     destination_report: dict,
@@ -278,12 +276,7 @@ def format_destination_report(
     today: date | datetime | None = None,
     max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> list[str]:
-    """Format one destination's report into Telegram Rich Message HTML strings.
-
-    All origin groups for one destination are combined into one sorted table.
-    Long reports are split into messages without dropping advertisement rows.
-    Empty destinations produce no message. The function performs no I/O.
-    """
+    """Format each origin group as its own route report."""
     if not isinstance(destination_report, dict):
         raise TypeError("destination_report must be a dictionary")
     if isinstance(max_length, bool) or not isinstance(max_length, int):
@@ -294,8 +287,7 @@ def format_destination_report(
         )
 
     destination = _country_code(
-        destination_report.get("destination_country"),
-        field="destination",
+        destination_report.get("destination_country"), field="destination"
     )
     active_count = destination_report.get("active_count")
     if isinstance(active_count, bool) or not isinstance(active_count, int) or active_count < 0:
@@ -315,26 +307,23 @@ def format_destination_report(
     if not isinstance(groups, list):
         raise ActiveFlightReportFormatError("origin_groups must be a list")
 
-    normalized_groups = []
     total_ads = 0
     for group in groups:
         if not isinstance(group, dict):
             raise ActiveFlightReportFormatError("Each origin group must be a dictionary")
-        origin = _country_code(group.get("origin_country"), field="origin")
         advertisements = group.get("advertisements")
         if not isinstance(advertisements, list):
             raise ActiveFlightReportFormatError("Each origin group must have an ad list")
-        if not advertisements:
-            continue
-        if any(not isinstance(advertisement, dict) for advertisement in advertisements):
-            raise ActiveFlightReportFormatError("Each advertisement must be a dictionary")
         count = group.get("count")
         if isinstance(count, bool) or not isinstance(count, int) or count != len(advertisements):
             raise ActiveFlightReportFormatError(
                 "Origin group count must match its advertisement list"
             )
-        total_ads += count
-        normalized_groups.append((origin, count, _sort_advertisements(advertisements)))
+        if any(not isinstance(ad, dict) for ad in advertisements):
+            raise ActiveFlightReportFormatError("Each advertisement must be a dictionary")
+        if advertisements:
+            _country_code(group.get("origin_country"), field="origin")
+            total_ads += count
 
     if total_ads != active_count:
         raise ActiveFlightReportFormatError(
@@ -343,20 +332,15 @@ def format_destination_report(
     if active_count == 0:
         return []
 
-    current_day = _today(today)
-    all_advertisements = []
-    for _, _, advertisements in normalized_groups:
-        all_advertisements.extend(advertisements)
-    all_advertisements = _sort_advertisements(all_advertisements)
-    origin_countries = {origin for origin, _, _ in normalized_groups}
-    origin = next(iter(origin_countries)) if len(origin_countries) == 1 else None
-    header = _destination_header(origin, destination)
-    return _split_origin_group(
-        header, all_advertisements, current_day, max_length
-    )
-
-
-
+    messages = []
+    for group in groups:
+        if group.get("advertisements"):
+            messages.extend(
+                format_origin_group_report(
+                    destination_report, group, today=today, max_length=max_length
+                )
+            )
+    return messages
 def format_origin_group_report(
     destination_report: dict,
     origin_group: dict,
@@ -364,13 +348,11 @@ def format_origin_group_report(
     today: date | datetime | None = None,
     max_length: int = MAX_RICH_MESSAGE_LENGTH,
 ) -> list[str]:
-    """Format one origin group as a Rich Message table with its route heading.
-
-    This lets the publisher isolate a malformed origin group without losing
-    valid groups for the same destination.
-    """
+    """Format one origin group with route-specific and global statistics."""
     if not isinstance(destination_report, dict):
         raise TypeError("destination_report must be a dictionary")
+    if not isinstance(origin_group, dict):
+        raise ActiveFlightReportFormatError("origin_group must be a dictionary")
     if isinstance(max_length, bool) or not isinstance(max_length, int):
         raise TypeError("max_length must be an integer")
     if not 1 <= max_length <= MAX_RICH_MESSAGE_LENGTH:
@@ -379,39 +361,21 @@ def format_origin_group_report(
         )
 
     destination = _country_code(
-        destination_report.get("destination_country"),
-        field="destination",
+        destination_report.get("destination_country"), field="destination"
     )
-    active_count = destination_report.get("active_count")
-    if isinstance(active_count, bool) or not isinstance(active_count, int) or active_count < 0:
-        raise ActiveFlightReportFormatError("active_count must be a non-negative integer")
-
-    published_total_count = destination_report.get("advertio_published_total_count")
-    if published_total_count is not None and (
-        isinstance(published_total_count, bool)
-        or not isinstance(published_total_count, int)
-        or published_total_count < 0
-    ):
-        raise ActiveFlightReportFormatError(
-            "advertio_published_total_count must be a non-negative integer or None"
-        )
-
     groups = destination_report.get("origin_groups")
     if not isinstance(groups, list) or not any(
-        candidate is origin_group or candidate == origin_group
-        for candidate in groups
+        candidate is origin_group or candidate == origin_group for candidate in groups
     ):
         raise ActiveFlightReportFormatError(
             "origin_group must belong to destination_report"
         )
-    if not isinstance(origin_group, dict):
-        raise ActiveFlightReportFormatError("origin_group must be a dictionary")
 
     origin = _country_code(origin_group.get("origin_country"), field="origin")
     advertisements = origin_group.get("advertisements")
     if not isinstance(advertisements, list):
         raise ActiveFlightReportFormatError("Each origin group must have an ad list")
-    if any(not isinstance(advertisement, dict) for advertisement in advertisements):
+    if any(not isinstance(ad, dict) for ad in advertisements):
         raise ActiveFlightReportFormatError("Each advertisement must be a dictionary")
     count = origin_group.get("count")
     if isinstance(count, bool) or not isinstance(count, int) or count != len(advertisements):
@@ -421,14 +385,30 @@ def format_origin_group_report(
     if not advertisements:
         return []
 
-    current_day = _today(today)
-    header = _destination_header(
-        origin, destination, count, published_total_count
-    )
-    return _split_origin_group(
-        header, _sort_advertisements(advertisements), current_day, max_length
-    )
+    published_total = destination_report.get("advertio_published_total_count")
+    if published_total is not None and (
+        isinstance(published_total, bool)
+        or not isinstance(published_total, int)
+        or published_total < 0
+    ):
+        raise ActiveFlightReportFormatError(
+            "advertio_published_total_count must be a non-negative integer or None"
+        )
 
+    current_day = _today(today)
+    route = (
+        f"مسیر: {_country_route_label(origin)} به {_country_route_label(destination)}"
+    )
+    header = f'<h2 align="center"><b>{route}</b></h2>'
+    statistics = _statistics_table(origin, count, published_total)
+    return _split_origin_group(
+        header,
+        "",
+        statistics,
+        _sort_advertisements(advertisements),
+        current_day,
+        max_length,
+    )
 def format_active_flight_reports(
     report: dict,
     *,

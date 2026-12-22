@@ -7,7 +7,7 @@ import re
 from collections.abc import Mapping
 
 from reports.active_flights import build_active_flight_reports
-from reports.active_flights_formatter import format_origin_group_report
+from reports.active_flights_formatter import format_origin_group_report, resolve_report_date
 from reports.active_flights_settings import DEFAULT_DESTINATION_CHANNELS
 
 logger = logging.getLogger(__name__)
@@ -66,6 +66,9 @@ async def publish_active_flight_reports(
     if not isinstance(report, dict) or not isinstance(report.get("destinations"), dict):
         raise TypeError("report must contain a destinations dictionary")
 
+    # Resolve once for the whole publication so groups share one calendar day.
+    report_day = resolve_report_date(today)
+
     for destination, channel in channels.items():
         destination_result = {
             "channel": channel,
@@ -123,7 +126,7 @@ async def publish_active_flight_reports(
                     messages = format_origin_group_report(
                         destination_report,
                         origin_group,
-                        today=today,
+                        today=report_day,
                     )
                 except Exception as exc:
                     error = _safe_error(monitor, exc)

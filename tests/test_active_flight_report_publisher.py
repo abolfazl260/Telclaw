@@ -296,3 +296,67 @@ async def test_empty_channel_mapping_does_not_build_or_send(monkeypatch):
 def test_invalid_destination_country_is_rejected():
     with pytest.raises(ValueError, match="Invalid destination country code"):
         publisher._normalize_destination_channels({"Canada": "@canada_cargo"})
+
+
+
+@pytest.mark.asyncio
+async def test_failed_page_does_not_block_later_pages_or_origin_groups():
+    # The formatter caps each Rich Message at 100 advertisement rows.
+    large_group = _group(
+        "IR",
+        *(_ad(index, f"Tehran-{index:03d}") for index in range(1, 102)),
+    )
+    following_group = _group("TR", _ad(102, "Istanbul"))
+    report = {
+        "destinations": {
+            "CA": _destination(
+                "CA",
+                [large_group, following_group],
+                active_count=102,
+                published_total=700,
+            )
+        }
+    }
+    monitor = FakeMonitor(
+        fail_once=lambda payload: (
+            payload["chat_id"] == "@canada_cargo"
+            and "Tehran-001" in payload["rich_message"]["html"]
+        )
+    )
+
+    result = await publisher.publish_active_flight_reports(
+        monitor,
+        {"CA": "@canada_cargo"},
+        report=report,
+        today=date(2026, 12, 1),
+    )
+
+    assert result["sent"] == 2
+    assert result["failed"] == 1
+    assert len(monitor.calls) == 3
+
+    first, second, third = [
+        payload["rich_message"]["html"] for _, payload in monitor.calls
+    ]
+    assert "بخش 1 از 2" in first
+    assert "بخش 2 از 2" in second
+    assert "مسیر: 🇮🇷 Iran به 🇨🇦 Canada" in first
+    assert "مسیر: 🇮🇷 Iran به 🇨🇦 Canada" in second
+    assert "مسیر: 🇹🇷 Turkey به 🇨🇦 Canada" in third
+
+    # Count rows across attempted messages (including the deliberately failed
+    # first page): no advertisement is dropped or sent twice.
+    combined = "\\n".join((first, second, third))
+    for index in range(1, 103):
+        city = "Istanbul" if index == 102 else f"Tehran-{index:03d}"
+        assert combined.count(f"<td>{city}</td>") == 1
+
+    destination = result["destinations"]["CA"]
+    assert destination["status"] == "partial"
+    assert destination["messages_total"] == 3
+    assert destination["sent"] == 2
+    assert destination["failed"] == 1
+    assert destination["groups"][0]["messages_total"] == 2
+    assert destination["groups"][0]["sent"] == 1
+    assert destination["groups"][0]["failed"] == 1
+    assert destination["groups"][1]["sent"] == 1

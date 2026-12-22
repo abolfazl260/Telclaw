@@ -50,7 +50,7 @@ async def publish_active_flight_reports(
     report=None,
     today=None,
 ):
-    """Publish one combined active-advertisement table per destination."""
+    """Publish one independent active-advertisement report per origin group."""
     if not callable(getattr(monitor, "_api", None)):
         raise TypeError("monitor must provide the TelegramMonitor _api method")
 

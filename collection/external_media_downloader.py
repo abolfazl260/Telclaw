@@ -26,10 +26,14 @@ class ExternalMediaError(ValueError):
 def _validate_public_https_url(value):
     if not isinstance(value, str) or len(value) > 4096:
         raise ExternalMediaError("Each media URL must be a valid HTTPS URL")
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError as exc:
+        raise ExternalMediaError("Media URL is malformed") from exc
     if parsed.scheme.lower() != "https" or not parsed.hostname:
         raise ExternalMediaError("Only HTTPS media URLs are accepted")
-    if parsed.username or parsed.password or parsed.port not in (None, 443):
+    if parsed.username or parsed.password or port not in (None, 443):
         raise ExternalMediaError("Media URL authority is not allowed")
     host = parsed.hostname.rstrip(".").lower()
     if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
@@ -48,9 +52,9 @@ def _validate_public_https_url(value):
 
 
 def _image_extension(header):
-    if header.startswith(b"\\xff\\xd8\\xff"):
+    if header.startswith(b"\xff\xd8\xff"):
         return "jpg"
-    if header.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
         return "png"
     if header.startswith((b"GIF87a", b"GIF89a")):
         return "gif"
@@ -100,8 +104,8 @@ def download_external_photos(channel_username, message_id, media_items):
                     try:
                         if int(content_length) > MAX_EXTERNAL_MEDIA_SIZE:
                             raise ExternalMediaError("Photo exceeds the 8 MB media limit")
-                    except ValueError:
-                        raise ExternalMediaError("Media host returned an invalid content length")
+                    except ValueError as exc:
+                        raise ExternalMediaError("Media host returned an invalid content length") from exc
 
                 temp_path = media_dir / f".{message_id}_{uuid.uuid4().hex}.part"
                 total = 0

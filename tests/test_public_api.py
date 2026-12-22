@@ -50,6 +50,7 @@ async def test_create_message_returns_created_response(api_client, monkeypatch):
         "success": True,
         "created": True,
         "duplicate": False,
+        "media_count": 0,
     }
     assert saved == {
         "channel_username": "partner_feed_alpha",
@@ -80,21 +81,64 @@ async def test_contact_fields_are_optional(api_client, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_duplicate_returns_success_without_creating_again(api_client, monkeypatch):
+async def test_photo_urls_are_downloaded_and_saved_as_local_media(api_client, monkeypatch):
+    saved = {}
+    downloaded = ["/srv/telclaw/media/partner_feed_alpha/api_84021_image.jpg"]
+
+    def fake_download(channel, message_id, media):
+        assert channel == "partner_feed_alpha"
+        assert message_id == 84021
+        assert media == [{"type": "photo", "url": "https://images.example/photo.jpg"}]
+        return downloaded
+
+    class FakeMessageService:
+        def save_external_message(self, **message):
+            saved.update(message)
+            return True
+
+    monkeypatch.setattr(public_api, "download_external_photos", fake_download)
+    monkeypatch.setattr(public_api, "MessageService", FakeMessageService)
+
+    response = await api_client.post(
+        "/api/v1/messages",
+        json=valid_payload(media=[{"type": "photo", "url": "https://images.example/photo.jpg"}]),
+    )
+
+    assert response.status == 201
+    assert (await response.json())["media_count"] == 1
+    assert saved["has_media"] is True
+    assert saved["media_type"] == "photo"
+    assert saved["media_path"] == downloaded[0]
+    assert saved["media_paths"] == downloaded
+
+
+@pytest.mark.asyncio
+async def test_duplicate_removes_newly_downloaded_files(api_client, monkeypatch):
+    cleaned = []
+    downloaded = ["/srv/telclaw/media/partner_feed_alpha/duplicate.jpg"]
+
+    monkeypatch.setattr(
+        public_api, "download_external_photos",
+        lambda *args: downloaded,
+    )
+    monkeypatch.setattr(
+        public_api, "cleanup_external_photos",
+        lambda paths: cleaned.extend(paths),
+    )
+
     class FakeMessageService:
         def save_external_message(self, **message):
             return False
 
     monkeypatch.setattr(public_api, "MessageService", FakeMessageService)
-
-    response = await api_client.post("/api/v1/messages", json=valid_payload())
+    response = await api_client.post(
+        "/api/v1/messages",
+        json=valid_payload(media=[{"url": "https://images.example/photo.jpg"}]),
+    )
 
     assert response.status == 200
-    assert await response.json() == {
-        "success": True,
-        "created": False,
-        "duplicate": True,
-    }
+    assert cleaned == downloaded
+    assert (await response.json())["media_count"] == 0
 
 
 @pytest.mark.asyncio
@@ -115,12 +159,35 @@ async def test_duplicate_returns_success_without_creating_again(api_client, monk
         {"sender_username": 123},
         {"sender_username": "@ab"},
         {"sender_username": "bad username"},
+        {"media": "not-a-list"},
+        {"media": [{"type": "video", "url": "https://images.example/video.mp4"}]},
+        {"media": [{"type": "photo", "url": ""}]},
+        {"media": [{"type": "photo", "url": "http://images.example/photo.jpg"}]},
     ],
 )
 async def test_invalid_fields_return_bad_request(api_client, override):
     response = await api_client.post("/api/v1/messages", json=valid_payload(**override))
     assert response.status == 400
     assert (await response.json())["success"] is False
+
+
+@pytest.mark.asyncio
+async def test_duplicate_returns_success_without_creating_again(api_client, monkeypatch):
+    class FakeMessageService:
+        def save_external_message(self, **message):
+            return False
+
+    monkeypatch.setattr(public_api, "MessageService", FakeMessageService)
+
+    response = await api_client.post("/api/v1/messages", json=valid_payload())
+
+    assert response.status == 200
+    assert await response.json() == {
+        "success": True,
+        "created": False,
+        "duplicate": True,
+        "media_count": 0,
+    }
 
 
 @pytest.mark.asyncio

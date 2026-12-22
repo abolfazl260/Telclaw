@@ -360,3 +360,30 @@ async def test_failed_page_does_not_block_later_pages_or_origin_groups():
     assert destination["groups"][0]["sent"] == 1
     assert destination["groups"][0]["failed"] == 1
     assert destination["groups"][1]["sent"] == 1
+
+
+
+@pytest.mark.asyncio
+async def test_destination_key_mismatch_is_rejected_without_sending_to_wrong_channel():
+    monitor = FakeMonitor()
+    report = {
+        "destinations": {
+            "CA": _destination(
+                "DE",
+                [_group("IR", _ad(1, "Tehran"))],
+            )
+        }
+    }
+
+    result = await publisher.publish_active_flight_reports(
+        monitor,
+        {"CA": "@canada_cargo"},
+        report=report,
+        today=date(2026, 12, 1),
+    )
+
+    assert monitor.calls == []
+    assert result["sent"] == 0
+    assert result["failed"] == 1
+    assert result["destinations"]["CA"]["status"] == "failed"
+    assert "destination key does not match" in result["destinations"]["CA"]["errors"][0]

@@ -1,11 +1,12 @@
 import pytest
+import pytest_asyncio
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 import public_api
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def api_client():
     app = web.Application(client_max_size=2 * 1024 * 1024)
     public_api.install(app)

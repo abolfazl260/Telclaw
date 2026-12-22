@@ -11,7 +11,6 @@ from datetime import datetime
 
 from aiohttp import web
 
-import config
 from collection.external_media_downloader import (
     ExternalMediaError,
     cleanup_external_photos,

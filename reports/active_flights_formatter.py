@@ -37,6 +37,11 @@ def _today(value: date | datetime | None) -> date:
     raise TypeError("today must be a date, an aware datetime, or None")
 
 
+def resolve_report_date(value: date | datetime | None = None) -> date:
+    """Resolve one Tehran calendar date for a complete report publication."""
+    return _today(value)
+
+
 def _country_code(value: object, *, field: str) -> str:
     code = str(value or "").strip().upper()
     if len(code) != 2 or not code.isascii() or not code.isalpha() or code in {"XX", "ZZ"}:
@@ -336,7 +341,7 @@ def format_destination_report(
 
     # Resolve the report date once so every origin group uses the same Tehran
     # calendar day, even if formatting crosses local midnight.
-    current_day = _today(today)
+    current_day = resolve_report_date(today)
     messages = []
     for group in groups:
         if group.get("advertisements"):

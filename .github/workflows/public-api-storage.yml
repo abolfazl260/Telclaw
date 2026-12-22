@@ -1,9 +1,13 @@
-name: Public API storage tests
+name: Public API tests
 
 on:
   push:
     paths:
       - "tests/test_external_message_storage.py"
+      - "tests/test_public_api.py"
+      - "public_api.py"
+      - "backoffice_web.py"
+      - "docs/PUBLIC_API.md"
       - "services/message_service.py"
       - "storage/**"
       - "config.py"
@@ -21,7 +25,7 @@ concurrency:
 
 jobs:
   public-api-storage:
-    name: Verify external message storage
+    name: Verify public message ingestion
     runs-on: ubuntu-24.04
     env:
       TELEGRAM_API_ID: "12345"
@@ -40,5 +44,5 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-mcp.txt pytest pytest-asyncio
 
-      - name: Run external message storage tests
-        run: python -m pytest -q tests/test_external_message_storage.py
+      - name: Run public API and storage tests
+        run: python -m pytest -q tests/test_external_message_storage.py tests/test_public_api.py
